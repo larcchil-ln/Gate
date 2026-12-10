@@ -118,7 +118,11 @@ fun rememberImageSourcePicker(
                 TextButton(onClick = {
                     showChooser = false
                     if (context.hasPermission(Manifest.permission.CAMERA)) launchCamera()
-                    else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    else try {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    } catch (_: Exception) {
+                        deniedSource = PendingSource.CAMERA.name
+                    }
                 }) { Text("Kamera") }
             },
             dismissButton = {
@@ -127,7 +131,11 @@ fun rememberImageSourcePicker(
                         showChooser = false
                         val perm = galleryPermission()
                         if (context.hasPermission(perm)) launchGallery()
-                        else galleryPermissionLauncher.launch(perm)
+                        else try {
+                            galleryPermissionLauncher.launch(perm)
+                        } catch (_: Exception) {
+                            launchGallery()
+                        }
                     },
                     onCancel = { showChooser = false }
                 )
