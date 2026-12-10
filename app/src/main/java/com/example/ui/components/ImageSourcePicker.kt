@@ -80,7 +80,11 @@ fun rememberImageSourcePicker(
 
     fun launchGallery() {
         val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        if (maxItems > 1) multiGallery.launch(request) else singleGallery.launch(request)
+        try {
+            if (maxItems > 1) multiGallery.launch(request) else singleGallery.launch(request)
+        } catch (_: Exception) {
+            deniedSource = PendingSource.GALLERY.name
+        }
     }
 
     fun launchCamera() {
