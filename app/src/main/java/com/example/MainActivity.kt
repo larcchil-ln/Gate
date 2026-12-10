@@ -413,6 +413,9 @@ fun GateOfflineShell(
                                 workers = data.workers,
                                 onBack = { navController.popBackStack() },
                                 onUpdateOrder = { updated -> viewModel.updateWorkOrder(updated) },
+                                onQuickAddWorker = { worker, onSaved ->
+                                    viewModel.saveWorker(worker, onSaved)
+                                },
                                 onUpdateSurvey = { targetOrder, w, h, model, rail, side, notes, photo ->
                                     viewModel.updateSurveyMeasurements(
                                         targetOrder, w, h, model, rail, side, notes, photo
@@ -435,6 +438,9 @@ fun GateOfflineShell(
                     if (showCreateOrderDialog) {
                         CreateEditOrderDialog(
                             workers = data.workers,
+                            onQuickAddWorker = { worker, onSaved ->
+                                viewModel.saveWorker(worker, onSaved)
+                            },
                             onDismiss = { showCreateOrderDialog = false },
                             onSave = { newOrder ->
                                 viewModel.createWorkOrder(newOrder) {
@@ -448,6 +454,9 @@ fun GateOfflineShell(
                         AddProgressReportDialog(
                             order = targetOrder,
                             workers = data.workers,
+                            onQuickAddWorker = { worker, onSaved ->
+                                viewModel.saveWorker(worker, onSaved)
+                            },
                             onDismiss = { quickProgressOrder = null },
                             onSubmit = { stage, workerName, note, photo ->
                                 viewModel.submitProgressReport(targetOrder, stage, workerName, note, photo) {

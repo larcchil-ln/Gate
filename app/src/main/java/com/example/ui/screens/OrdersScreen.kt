@@ -1,8 +1,12 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
@@ -37,6 +43,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,12 +81,14 @@ fun OrdersScreen(
     val filteredOrders = remember(orders, searchQuery, selectedStage, selectedWorkerId) {
         orders.filter { order ->
             val matchesStage = selectedStage == null || order.stageEnum == selectedStage
-            val matchesWorker = selectedWorkerId == null || order.assigneeId == selectedWorkerId
+            val matchesWorker = selectedWorkerId == null || order.involvesWorker(selectedWorkerId)
             val q = searchQuery.trim()
             val matchesQuery = q.isEmpty() ||
                 order.customerName.contains(q, ignoreCase = true) ||
                 order.orderCode.contains(q, ignoreCase = true) ||
                 order.address.contains(q, ignoreCase = true) ||
+                order.effectiveLeadName.contains(q, ignoreCase = true) ||
+                order.teamWorkerNames.contains(q, ignoreCase = true) ||
                 order.assigneeName.contains(q, ignoreCase = true)
             matchesStage && matchesWorker && matchesQuery
         }
@@ -107,14 +117,14 @@ fun OrdersScreen(
             Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                 GateScreenHeader(
                     title = "Daftar Pekerjaan",
-                    subtitle = "Pantau lokasi pasang, ukuran pintu, dan tukang tiap order",
+                    subtitle = "Pantau pemegang proyek, tim pekerja, ukuran pintu, dan progres order",
                     badgeText = "${orders.size} Order"
                 )
                 Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchChange,
-                    placeholder = { Text("Cari nama pelanggan, alamat, atau kode...") },
+                    placeholder = { Text("Cari pelanggan, alamat, kode, atau pegawai...") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
@@ -214,7 +224,12 @@ private fun WorkOrderCard(
     order: WorkOrder,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val colors = GateThemeColors.current
+    val waUrl = remember(order.customerPhone) { FormatUtils.formatWhatsAppUrl(order.customerPhone) }
+    val teamNames = order.teamWorkerNameList
+    val surveyPhotos = order.locationPhotos
+
     GateCard(
         onClick = onClick,
         modifier = Modifier
@@ -325,6 +340,36 @@ private fun WorkOrderCard(
                         maxLines = 1
                     )
                 }
+
+                if (waUrl != null) {
+                    Surface(
+                        color = colors.emeraldSoft,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(waUrl)))
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Chat,
+                                contentDescription = "Hubungi WhatsApp",
+                                tint = colors.accentGreen,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "WA",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.accentGreen
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -334,37 +379,77 @@ private fun WorkOrderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(
-                        Icons.Rounded.Person,
-                        contentDescription = "Pegawai",
-                        tint = colors.accentGreen,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = order.assigneeName,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.accentGreen,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (order.targetDate.isNotBlank()) {
-                        Text(
-                            text = " • ${order.targetDate}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary,
-                            maxLines = 1
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.Person,
+                            contentDescription = "Pemegang Proyek",
+                            tint = colors.accentGreen,
+                            modifier = Modifier.size(16.dp)
                         )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Pemegang: ${order.effectiveLeadName}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.accentGreen,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (order.targetDate.isNotBlank()) {
+                            Text(
+                                text = " • ${order.targetDate}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    if (teamNames.size > 1) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.Group,
+                                contentDescription = "Tim",
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Tim (${teamNames.size}): ${teamNames.joinToString(", ")}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
 
-                if (order.locationPhotoBase64 != null) {
-                    Base64PhotoThumbnail(
-                        base64 = order.locationPhotoBase64,
-                        contentDescription = "Foto survei ${order.customerName}",
-                        modifier = Modifier.size(38.dp)
-                    )
+                val firstPhoto = surveyPhotos.firstOrNull()
+                if (firstPhoto != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Box {
+                        Base64PhotoThumbnail(
+                            base64 = firstPhoto,
+                            contentDescription = "Foto survei ${order.customerName}",
+                            modifier = Modifier.size(42.dp)
+                        )
+                        if (surveyPhotos.size > 1) {
+                            Surface(
+                                color = GateCharcoal.copy(alpha = 0.85f),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(2.dp)
+                            ) {
+                                Text(
+                                    text = "+${surveyPhotos.size - 1}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = GateEmerald,
+                                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

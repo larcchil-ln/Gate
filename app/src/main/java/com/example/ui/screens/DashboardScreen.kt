@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -31,12 +33,15 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
@@ -62,6 +67,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -309,7 +315,7 @@ fun DashboardScreen(
             }
         }
 
-        // Intuitive Quick Menu Row for laypersons
+        // Intuitive Quick Menu Row
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -492,6 +498,7 @@ fun DashboardScreen(
                     )
                 }
                 item(key = latestReport.id) {
+                    val reportPhotos = latestReport.photos
                     GateCard(
                         onClick = { onOpenOrderDetail(latestReport.orderId) },
                         modifier = Modifier.fillMaxWidth()
@@ -500,15 +507,34 @@ fun DashboardScreen(
                             modifier = Modifier.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (latestReport.photoBase64 != null) {
-                                Base64PhotoThumbnail(
-                                    base64 = latestReport.photoBase64,
-                                    contentDescription = "Foto progres ${latestReport.orderTitle}",
-                                    modifier = Modifier.size(66.dp),
-                                    onClick = {
-                                        previewPhoto = latestReport.photoBase64 to "${latestReport.stageEnum.label} • ${latestReport.orderTitle}"
+                            val firstPhoto = reportPhotos.firstOrNull()
+                            if (firstPhoto != null) {
+                                Box {
+                                    Base64PhotoThumbnail(
+                                        base64 = firstPhoto,
+                                        contentDescription = "Foto progres ${latestReport.orderTitle}",
+                                        modifier = Modifier.size(66.dp),
+                                        onClick = {
+                                            previewPhoto = firstPhoto to "${latestReport.stageEnum.label} • ${latestReport.orderTitle}"
+                                        }
+                                    )
+                                    if (reportPhotos.size > 1) {
+                                        Surface(
+                                            color = GateCharcoal.copy(alpha = 0.85f),
+                                            shape = RoundedCornerShape(6.dp),
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(3.dp)
+                                        ) {
+                                            Text(
+                                                text = "+${reportPhotos.size - 1}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = GateEmerald,
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                            )
+                                        }
                                     }
-                                )
+                                }
                                 Spacer(Modifier.width(14.dp))
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -775,7 +801,11 @@ private fun FeaturedOrderCard(
     onOpenDetail: () -> Unit,
     onQuickUpdateProgress: () -> Unit
 ) {
+    val context = LocalContext.current
     val colors = GateThemeColors.current
+    val waUrl = remember(order.customerPhone) { FormatUtils.formatWhatsAppUrl(order.customerPhone) }
+    val teamNames = order.teamWorkerNameList
+
     GateCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = onOpenDetail
@@ -826,6 +856,22 @@ private fun FeaturedOrderCard(
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                     color = colors.textSecondary
                 )
+                if (order.targetDate.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.Schedule,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = order.targetDate,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(6.dp))
             MiniStageProgressBar(currentStage = order.stageEnum)
@@ -869,7 +915,7 @@ private fun FeaturedOrderCard(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(
                         imageVector = Icons.Rounded.Person,
                         contentDescription = null,
@@ -878,9 +924,60 @@ private fun FeaturedOrderCard(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Tukang: ${order.assigneeName}",
+                        text = "Pemegang: ${order.effectiveLeadName}",
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.accentGreen,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (waUrl != null) {
+                    Surface(
+                        color = colors.emeraldSoft,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(waUrl))
+                                context.startActivity(intent)
+                            }
+                            .testTag("dashboard_wa_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Chat,
+                                contentDescription = "WhatsApp Pelanggan",
+                                tint = colors.accentGreen,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "WA",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.accentGreen
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (teamNames.size > 1) {
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Group,
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "Tim (${teamNames.size}): ${teamNames.joinToString(", ")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

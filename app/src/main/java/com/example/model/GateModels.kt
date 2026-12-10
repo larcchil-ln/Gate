@@ -159,6 +159,10 @@ data class WorkOrder(
     val stage: String = OrderStage.SURVEI.name,
     val assigneeId: String = "",
     val assigneeName: String = "Tim Bengkel",
+    val projectLeadId: String = "",
+    val projectLeadName: String = "",
+    val teamWorkerIds: String = "",
+    val teamWorkerNames: String = "",
     val targetDate: String = "",
     val widthCm: Double = 0.0,
     val heightCm: Double = 0.0,
@@ -173,6 +177,27 @@ data class WorkOrder(
 ) {
     val stageEnum: OrderStage get() = OrderStage.fromRaw(stage)
     val areaSqMeters: Double get() = (widthCm / 100.0) * (heightCm / 100.0)
+    val effectiveLeadId: String get() = projectLeadId.ifBlank { assigneeId }
+    val effectiveLeadName: String get() = projectLeadName.ifBlank { assigneeName }
+    val teamWorkerIdList: List<String>
+        get() = teamWorkerIds.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .ifEmpty { listOfNotNull(effectiveLeadId.takeIf { it.isNotBlank() }) }
+    val teamWorkerNameList: List<String>
+        get() = teamWorkerNames.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .ifEmpty { listOfNotNull(effectiveLeadName.takeIf { it.isNotBlank() && it != "Tim Bengkel" }) }
+    val locationPhotos: List<String>
+        get() = com.example.util.PhotoEncodingHelper.decodePhotoList(locationPhotoBase64)
+
+    fun involvesWorker(workerId: String): Boolean =
+        workerId.isNotBlank() && (
+            projectLeadId == workerId ||
+                assigneeId == workerId ||
+                teamWorkerIdList.contains(workerId)
+            )
 }
 
 @Entity(tableName = "progress_reports")
@@ -188,6 +213,8 @@ data class ProgressReport(
     val updatedAt: Long = System.currentTimeMillis()
 ) {
     val stageEnum: OrderStage get() = OrderStage.fromRaw(stage)
+    val photos: List<String>
+        get() = com.example.util.PhotoEncodingHelper.decodePhotoList(photoBase64)
 }
 
 @Entity(tableName = "materials")
@@ -255,7 +282,9 @@ data class WorkerPayrollSummary(
     val totalKasbon: Long,
     val totalKasbonRepaid: Long,
     val netTakeHome: Long,
-    val unsettledCount: Int
+    val unsettledCount: Int,
+    val activeLeadProjectCount: Int = 0,
+    val activeAssignedOrderCount: Int = 0
 ) {
     val activeKasbonBalance: Long get() = (totalKasbon - totalKasbonRepaid).coerceAtLeast(0L)
 }

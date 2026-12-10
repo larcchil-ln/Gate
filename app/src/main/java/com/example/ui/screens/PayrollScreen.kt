@@ -386,6 +386,40 @@ private fun WorkerSummaryCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (summary.activeLeadProjectCount > 0 || summary.activeAssignedOrderCount > 0) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (summary.activeLeadProjectCount > 0) {
+                                Surface(
+                                    color = colors.emeraldSoft,
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = "Pemegang ${summary.activeLeadProjectCount} Proyek",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.accentGreen,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            if (summary.activeAssignedOrderCount > 0) {
+                                Surface(
+                                    color = colors.surfaceVariant,
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = "${summary.activeAssignedOrderCount} Order Aktif",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 Row {
                     IconButton(onClick = onEdit) {

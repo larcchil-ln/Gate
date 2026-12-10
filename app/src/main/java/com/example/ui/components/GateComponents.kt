@@ -1,14 +1,19 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,10 +32,14 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Photo
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +47,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +59,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -62,6 +78,7 @@ import com.example.ui.theme.GateWhite
 import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.FormatUtils
 import com.example.util.PhotoEncodingHelper
+import kotlin.math.roundToInt
 
 /**
  * Standard GATE minimalist card with subtle shadow and crisp hairline border.
@@ -336,158 +353,299 @@ fun GateBlueprintDiagram(
     gateModel: String,
     openingSide: String,
     railType: String,
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = GateThemeColors.current
+    var isFolded by remember { mutableStateOf(false) }
+
+    val safeW = if (widthCm > 0.0) widthCm else 300.0
+    val safeH = if (heightCm > 0.0) heightCm else 240.0
+    val targetRatio = (safeW / safeH).toFloat().coerceIn(0.8f, 2.4f)
+
+    val animatedRatio by animateFloatAsState(
+        targetValue = targetRatio,
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "blueprint_aspect_ratio"
+    )
+    val foldProgress by animateFloatAsState(
+        targetValue = if (isFolded) 0.72f else 0f,
+        animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing),
+        label = "blueprint_fold_progress"
+    )
+
+    val slatCount = remember(safeW) {
+        (safeW / 38.0).roundToInt().coerceIn(5, 16)
+    }
+    val isHangingRail = railType.contains("Gantung", ignoreCase = true)
+    val isRecessedRail = railType.contains("Tanam", ignoreCase = true)
+    val isHarmonikas = gateModel.contains("Harmonik", ignoreCase = true)
+    val isHeavy = gateModel.contains("Heavy", ignoreCase = true) || gateModel.contains("1.2", ignoreCase = true)
+
+    val widthLabel = if (widthCm > 0.0) "L: ${FormatUtils.formatQuantity(widthCm)} cm" else "L: - cm"
+    val heightLabel = if (heightCm > 0.0) "T: ${FormatUtils.formatQuantity(heightCm)} cm" else "T: - cm"
+
     GateCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(if (compact) 12.dp else 16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Sketsa Ukuran Bengkel",
                         style = MaterialTheme.typography.titleSmall,
                         color = colors.textPrimary
                     )
                     Text(
-                        text = "Acuan potong & rakit daun pintu",
+                        text = if (isFolded) "Simulasi pintu terlipat ($openingSide)" else "$slatCount daun • Proporsi realtime",
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                Surface(
-                    color = colors.emeraldSoft,
-                    shape = RoundedCornerShape(10.dp)
+                Spacer(Modifier.width(8.dp))
+                FilledTonalButton(
+                    onClick = { isFolded = !isFolded },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = colors.emeraldSoft,
+                        contentColor = colors.accentGreen
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                 ) {
+                    Icon(
+                        imageVector = if (isFolded) Icons.Rounded.Refresh else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        text = FormatUtils.formatDimensionCm(widthCm, heightCm),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = PlusJakartaSansFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = colors.accentGreen,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        text = if (isFolded) "Tutup" else "Simulasi",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(152.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .height(if (compact) 142.dp else 188.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(colors.background)
-                    .padding(12.dp)
+                    .padding(10.dp)
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val padLeft = 28f
-                    val padTop = 24f
+                    // Subtle CAD dot matrix background
+                    val gridStep = 22f
+                    var gx = 10f
+                    while (gx < size.width) {
+                        var gy = 10f
+                        while (gy < size.height) {
+                            drawCircle(
+                                color = colors.outline.copy(alpha = 0.55f),
+                                radius = 1.4f,
+                                center = Offset(gx, gy)
+                            )
+                            gy += gridStep
+                        }
+                        gx += gridStep
+                    }
+
+                    val padLeft = 46f
+                    val padTop = 26f
                     val padRight = 18f
                     val padBottom = 22f
-                    val gateW = (size.width - padLeft - padRight).coerceAtLeast(60f)
-                    val gateH = (size.height - padTop - padBottom).coerceAtLeast(40f)
+                    val availW = (size.width - padLeft - padRight).coerceAtLeast(80f)
+                    val availH = (size.height - padTop - padBottom).coerceAtLeast(50f)
+
+                    // Fit gate rectangle smoothly inside available space preserving realtime aspectRatio
+                    var gateW = availW
+                    var gateH = gateW / animatedRatio
+                    if (gateH > availH) {
+                        gateH = availH
+                        gateW = (gateH * animatedRatio).coerceAtMost(availW)
+                    }
+                    val startX = padLeft + (availW - gateW) / 2f
+                    val startY = padTop + (availH - gateH) / 2f
 
                     // Top dimension line (Lebar)
                     drawLine(
                         color = colors.accentGreen,
-                        start = Offset(padLeft, 10f),
-                        end = Offset(padLeft + gateW, 10f),
-                        strokeWidth = 3f
+                        start = Offset(startX, startY - 12f),
+                        end = Offset(startX + gateW, startY - 12f),
+                        strokeWidth = 2.6f
                     )
-                    drawLine(colors.accentGreen, Offset(padLeft, 4f), Offset(padLeft, 16f), strokeWidth = 3f)
-                    drawLine(colors.accentGreen, Offset(padLeft + gateW, 4f), Offset(padLeft + gateW, 16f), strokeWidth = 3f)
+                    drawLine(colors.accentGreen, Offset(startX, startY - 17f), Offset(startX, startY - 7f), strokeWidth = 2.6f)
+                    drawLine(colors.accentGreen, Offset(startX + gateW, startY - 17f), Offset(startX + gateW, startY - 7f), strokeWidth = 2.6f)
 
                     // Left dimension line (Tinggi)
                     drawLine(
                         color = colors.accentGreen,
-                        start = Offset(12f, padTop),
-                        end = Offset(12f, padTop + gateH),
-                        strokeWidth = 3f
+                        start = Offset(startX - 14f, startY),
+                        end = Offset(startX - 14f, startY + gateH),
+                        strokeWidth = 2.6f
                     )
-                    drawLine(colors.accentGreen, Offset(6f, padTop), Offset(18f, padTop), strokeWidth = 3f)
-                    drawLine(colors.accentGreen, Offset(6f, padTop + gateH), Offset(18f, padTop + gateH), strokeWidth = 3f)
+                    drawLine(colors.accentGreen, Offset(startX - 19f, startY), Offset(startX - 9f, startY), strokeWidth = 2.6f)
+                    drawLine(colors.accentGreen, Offset(startX - 19f, startY + gateH), Offset(startX - 9f, startY + gateH), strokeWidth = 2.6f)
 
-                    // Outer frame
+                    // Dimension text labels using nativeCanvas
+                    val dimPaint = android.graphics.Paint().apply {
+                        color = colors.accentGreen.toArgb()
+                        textSize = if (compact) 22f else 24f
+                        isAntiAlias = true
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        isFakeBoldText = true
+                    }
+                    drawContext.canvas.nativeCanvas.drawText(
+                        widthLabel,
+                        startX + gateW / 2f,
+                        (startY - 16f).coerceAtLeast(16f),
+                        dimPaint
+                    )
+                    drawContext.canvas.nativeCanvas.save()
+                    drawContext.canvas.nativeCanvas.rotate(-90f, startX - 22f, startY + gateH / 2f)
+                    drawContext.canvas.nativeCanvas.drawText(
+                        heightLabel,
+                        startX - 22f,
+                        startY + gateH / 2f + 6f,
+                        dimPaint
+                    )
+                    drawContext.canvas.nativeCanvas.restore()
+
+                    // Outer structural opening frame
+                    val frameStroke = if (isHeavy) 5.5f else 4f
                     drawRect(
-                        color = colors.blueprintLine,
-                        topLeft = Offset(padLeft, padTop),
+                        color = colors.blueprintLine.copy(alpha = 0.85f),
+                        topLeft = Offset(startX, startY),
                         size = Size(gateW, gateH),
-                        style = Stroke(width = 4.5f)
+                        style = Stroke(width = frameStroke)
                     )
-
-                    // Bottom rail
-                    drawLine(
-                        color = colors.blueprintLine,
-                        start = Offset(padLeft - 8f, padTop + gateH + 4f),
-                        end = Offset(padLeft + gateW + 8f, padTop + gateH + 4f),
-                        strokeWidth = 6f
-                    )
-
-                    // Vertical folding slats + cross lattice
-                    val slatCount = 8
-                    val stepX = gateW / slatCount
-                    for (i in 1 until slatCount) {
-                        val x = padLeft + i * stepX
-                        drawLine(
-                            color = colors.blueprintLine.copy(alpha = 0.55f),
-                            start = Offset(x, padTop),
-                            end = Offset(x, padTop + gateH),
-                            strokeWidth = 2f
+                    if (isHeavy) {
+                        drawRect(
+                            color = colors.blueprintLine.copy(alpha = 0.35f),
+                            topLeft = Offset(startX + 4f, startY + 4f),
+                            size = Size((gateW - 8f).coerceAtLeast(10f), (gateH - 8f).coerceAtLeast(10f)),
+                            style = Stroke(width = 1.8f)
                         )
                     }
 
-                    // Diagonal scissor lattice
-                    val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f)
-                    for (i in 0 until slatCount) {
-                        val x1 = padLeft + i * stepX
-                        val x2 = x1 + stepX
-                        drawLine(
-                            color = colors.textSecondary.copy(alpha = 0.65f),
-                            start = Offset(x1, padTop + gateH * 0.18f),
-                            end = Offset(x2, padTop + gateH * 0.42f),
-                            strokeWidth = 2f
-                        )
-                        drawLine(
-                            color = colors.textSecondary.copy(alpha = 0.65f),
-                            start = Offset(x2, padTop + gateH * 0.18f),
-                            end = Offset(x1, padTop + gateH * 0.42f),
-                            strokeWidth = 2f
-                        )
-                        drawLine(
-                            color = colors.textSecondary.copy(alpha = 0.65f),
-                            start = Offset(x1, padTop + gateH * 0.62f),
-                            end = Offset(x2, padTop + gateH * 0.86f),
-                            strokeWidth = 2f
-                        )
-                        drawLine(
-                            color = colors.textSecondary.copy(alpha = 0.65f),
-                            start = Offset(x2, padTop + gateH * 0.62f),
-                            end = Offset(x1, padTop + gateH * 0.86f),
-                            strokeWidth = 2f
-                        )
-                    }
-
-                    // Center split dashed line if 2-way opening
-                    if (openingSide.contains("Tengah", ignoreCase = true)) {
-                        val midX = padLeft + gateW / 2f
+                    // Rail visualization according to railType
+                    if (isHangingRail) {
                         drawLine(
                             color = colors.emerald,
-                            start = Offset(midX, padTop - 4f),
-                            end = Offset(midX, padTop + gateH + 4f),
-                            strokeWidth = 3f,
-                            pathEffect = dash
+                            start = Offset(startX - 10f, startY - 3f),
+                            end = Offset(startX + gateW + 10f, startY - 3f),
+                            strokeWidth = 6.5f
                         )
+                    } else if (isRecessedRail) {
+                        drawLine(
+                            color = colors.blueprintLine,
+                            start = Offset(startX - 8f, startY + gateH + 4f),
+                            end = Offset(startX + gateW + 8f, startY + gateH + 4f),
+                            strokeWidth = 3.5f
+                        )
+                        drawLine(
+                            color = colors.accentGreen,
+                            start = Offset(startX - 8f, startY + gateH + 9f),
+                            end = Offset(startX + gateW + 8f, startY + gateH + 9f),
+                            strokeWidth = 2.5f
+                        )
+                    } else {
+                        drawLine(
+                            color = colors.blueprintLine,
+                            start = Offset(startX - 8f, startY + gateH + 4f),
+                            end = Offset(startX + gateW + 8f, startY + gateH + 4f),
+                            strokeWidth = 6f
+                        )
+                    }
+
+                    // Helper to draw a folding wing (set of slats + scissor lattices)
+                    fun drawWing(wingLeft: Float, fullWidth: Float, slats: Int, anchorLeft: Boolean) {
+                        val currentW = (fullWidth * (1f - foldProgress)).coerceAtLeast(fullWidth * 0.22f)
+                        val wingStart = if (anchorLeft) wingLeft else (wingLeft + fullWidth - currentW)
+                        val stepX = currentW / slats.coerceAtLeast(1)
+
+                        // Tinted leaf fill
+                        drawRect(
+                            color = colors.emerald.copy(alpha = 0.08f),
+                            topLeft = Offset(wingStart, startY),
+                            size = Size(currentW, gateH)
+                        )
+
+                        for (i in 0..slats) {
+                            val x = wingStart + i * stepX
+                            drawLine(
+                                color = colors.blueprintLine.copy(alpha = 0.65f),
+                                start = Offset(x, startY),
+                                end = Offset(x, startY + gateH),
+                                strokeWidth = if (i == 0 || i == slats) 3.2f else 2f
+                            )
+                            if (isHangingRail && i < slats) {
+                                drawCircle(
+                                    color = colors.emerald,
+                                    radius = 3.2f,
+                                    center = Offset(x + stepX / 2f, startY - 3f)
+                                )
+                            }
+                        }
+
+                        // Scissor X-lattice bars
+                        val rows = if (isHarmonikas) listOf(0.15f to 0.37f, 0.41f to 0.63f, 0.67f to 0.89f)
+                        else listOf(0.18f to 0.42f, 0.60f to 0.84f)
+
+                        for (i in 0 until slats) {
+                            val x1 = wingStart + i * stepX
+                            val x2 = x1 + stepX
+                            rows.forEach { (rTop, rBot) ->
+                                drawLine(
+                                    color = colors.textSecondary.copy(alpha = 0.72f),
+                                    start = Offset(x1, startY + gateH * rTop),
+                                    end = Offset(x2, startY + gateH * rBot),
+                                    strokeWidth = 2f
+                                )
+                                drawLine(
+                                    color = colors.textSecondary.copy(alpha = 0.72f),
+                                    start = Offset(x2, startY + gateH * rTop),
+                                    end = Offset(x1, startY + gateH * rBot),
+                                    strokeWidth = 2f
+                                )
+                            }
+                        }
+                    }
+
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(9f, 6f), 0f)
+                    when {
+                        openingSide.contains("Tengah", ignoreCase = true) -> {
+                            val halfSlats = (slatCount / 2).coerceAtLeast(3)
+                            val halfW = gateW / 2f
+                            drawWing(startX, halfW, halfSlats, anchorLeft = true)
+                            drawWing(startX + halfW, halfW, halfSlats, anchorLeft = false)
+                            // Center meeting line
+                            val midX = startX + halfW
+                            drawLine(
+                                color = colors.emerald,
+                                start = Offset(midX, startY - 4f),
+                                end = Offset(midX, startY + gateH + 4f),
+                                strokeWidth = 2.5f,
+                                pathEffect = dash
+                            )
+                        }
+                        openingSide.contains("Kanan", ignoreCase = true) -> {
+                            drawWing(startX, gateW, slatCount, anchorLeft = false)
+                        }
+                        else -> {
+                            drawWing(startX, gateW, slatCount, anchorLeft = true)
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -496,6 +654,49 @@ fun GateBlueprintDiagram(
                 SpecTagChip(label = "Model", value = gateModel, modifier = Modifier.weight(1f))
                 SpecTagChip(label = "Rel", value = railType, modifier = Modifier.weight(1f))
                 SpecTagChip(label = "Bukaan", value = openingSide, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+fun MultiPhotoGalleryRow(
+    photos: List<String>,
+    contentDescriptionPrefix: String,
+    onPhotoClick: (index: Int, base64: String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (photos.isEmpty()) return
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        photos.forEachIndexed { idx, b64 ->
+            Box(modifier = Modifier.size(if (photos.size == 1) 180.dp else 140.dp, 130.dp)) {
+                Base64PhotoThumbnail(
+                    base64 = b64,
+                    contentDescription = "$contentDescriptionPrefix ${idx + 1}",
+                    modifier = Modifier.fillMaxSize(),
+                    onClick = { onPhotoClick(idx, b64) }
+                )
+                if (photos.size > 1) {
+                    Surface(
+                        color = GateCharcoal.copy(alpha = 0.78f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(6.dp)
+                    ) {
+                        Text(
+                            text = "Foto ${idx + 1}/${photos.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GateWhite,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                }
             }
         }
     }

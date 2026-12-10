@@ -4,7 +4,12 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,30 +21,44 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.model.MaterialCategory
@@ -52,26 +71,55 @@ import com.example.model.WorkOrder
 import com.example.model.Worker
 import com.example.model.WorkerRole
 import com.example.ui.components.Base64PhotoThumbnail
+import com.example.ui.components.GateBlueprintDiagram
+import com.example.ui.theme.GateCharcoal
+import com.example.ui.theme.GateEmerald
 import com.example.ui.theme.GateThemeColors
+import com.example.ui.theme.GateWhite
+import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.FormatUtils
 import com.example.util.PhotoEncodingHelper
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun CreateEditOrderDialog(
     initialOrder: WorkOrder? = null,
     workers: List<Worker>,
+    onQuickAddWorker: ((Worker, (Worker) -> Unit) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (WorkOrder) -> Unit
 ) {
+    val colors = GateThemeColors.current
     var orderCode by remember { mutableStateOf(initialOrder?.orderCode ?: "") }
     var customerName by remember { mutableStateOf(initialOrder?.customerName ?: "") }
     var customerPhone by remember { mutableStateOf(initialOrder?.customerPhone ?: "") }
     var address by remember { mutableStateOf(initialOrder?.address ?: "") }
-    var targetDate by remember { mutableStateOf(initialOrder?.targetDate ?: FormatUtils.formatTodayLabel()) }
+    var targetDateMillis by remember { mutableLongStateOf(System.currentTimeMillis() + 3L * 86_400_000L) }
+    var targetDate by remember {
+        mutableStateOf(
+            initialOrder?.targetDate?.takeIf { it.isNotBlank() }
+                ?: FormatUtils.formatDateMillis(System.currentTimeMillis() + 3L * 86_400_000L)
+        )
+    }
+    var showTargetDatePicker by remember { mutableStateOf(false) }
+
     var stage by remember { mutableStateOf(initialOrder?.stageEnum ?: OrderStage.SURVEI) }
-    var selectedWorkerId by remember { mutableStateOf(initialOrder?.assigneeId ?: workers.firstOrNull()?.id.orEmpty()) }
+    var projectLeadId by remember {
+        mutableStateOf(
+            initialOrder?.effectiveLeadId?.takeIf { it.isNotBlank() }
+                ?: workers.firstOrNull()?.id.orEmpty()
+        )
+    }
+    var selectedTeamIds by remember {
+        mutableStateOf(
+            initialOrder?.teamWorkerIdList?.toSet()?.takeIf { it.isNotEmpty() }
+                ?: listOfNotNull(workers.firstOrNull()?.id).toSet()
+        )
+    }
+    var showInlineAddWorker by remember { mutableStateOf(false) }
+    var addWorkerTargetIsLead by remember { mutableStateOf(true) }
+
     var widthText by remember { mutableStateOf(if ((initialOrder?.widthCm ?: 0.0) > 0) initialOrder!!.widthCm.toString() else "") }
     var heightText by remember { mutableStateOf(if ((initialOrder?.heightCm ?: 0.0) > 0) initialOrder!!.heightCm.toString() else "") }
     var gateModel by remember { mutableStateOf(initialOrder?.gateModel ?: "Super 0.8mm") }
@@ -99,23 +147,45 @@ fun CreateEditOrderDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("order_customer_input")
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = orderCode,
-                        onValueChange = { orderCode = it },
-                        label = { Text("Kode (opsional)") },
-                        placeholder = { Text("FG-205") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = targetDate,
-                        onValueChange = { targetDate = it },
-                        label = { Text("Target") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                OutlinedTextField(
+                    value = orderCode,
+                    onValueChange = { orderCode = it },
+                    label = { Text("Kode Order (opsional, otomatis jika kosong)") },
+                    placeholder = { Text("FG-205") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Target Selesai", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { showTargetDatePicker = true },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).testTag("order_target_date_button")
+                    ) {
+                        Icon(
+                            Icons.Rounded.CalendarToday,
+                            contentDescription = "Pilih tanggal target",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(targetDate.ifBlank { "Pilih Tanggal" })
+                    }
+                    FilterChip(
+                        selected = false,
+                        onClick = {
+                            val plus7 = System.currentTimeMillis() + 7L * 86_400_000L
+                            targetDateMillis = plus7
+                            targetDate = FormatUtils.formatDateMillis(plus7)
+                        },
+                        label = { Text("+7 Hari") }
                     )
                 }
+
                 OutlinedTextField(
                     value = address,
                     onValueChange = { address = it; errorText = null },
@@ -127,6 +197,7 @@ fun CreateEditOrderDialog(
                     value = customerPhone,
                     onValueChange = { customerPhone = it },
                     label = { Text("No. HP / WhatsApp Pelanggan") },
+                    placeholder = { Text("Contoh: 081234567890") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -143,13 +214,102 @@ fun CreateEditOrderDialog(
                     }
                 }
 
-                if (workers.isNotEmpty()) {
-                    Text("Pegawai Bertugas", style = MaterialTheme.typography.labelMedium)
+                // Pemegang Kerja / Project (PIC)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Pemegang Kerja / Project",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    if (onQuickAddWorker != null) {
+                        TextButton(
+                            onClick = {
+                                addWorkerTargetIsLead = true
+                                showInlineAddWorker = true
+                            },
+                            modifier = Modifier.testTag("order_quick_add_lead_worker")
+                        ) {
+                            Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Tambah Pegawai", color = colors.accentGreen)
+                        }
+                    }
+                }
+                if (workers.isEmpty()) {
+                    Surface(
+                        color = colors.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Belum ada data pegawai. Tekan '+ Tambah Pegawai' untuk menambahkan pemegang kerja.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         workers.forEach { worker ->
+                            val isSelected = projectLeadId == worker.id
                             FilterChip(
-                                selected = selectedWorkerId == worker.id,
-                                onClick = { selectedWorkerId = worker.id },
+                                selected = isSelected,
+                                onClick = {
+                                    projectLeadId = worker.id
+                                    selectedTeamIds = selectedTeamIds + worker.id
+                                },
+                                leadingIcon = if (isSelected) {
+                                    { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else null,
+                                label = { Text(worker.name) }
+                            )
+                        }
+                    }
+                }
+
+                // Multi-select Workers
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Pegawai Terlibat (Bisa Pilih Banyak)",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    if (onQuickAddWorker != null) {
+                        TextButton(
+                            onClick = {
+                                addWorkerTargetIsLead = false
+                                showInlineAddWorker = true
+                            },
+                            modifier = Modifier.testTag("order_quick_add_team_worker")
+                        ) {
+                            Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Tambah", color = colors.accentGreen)
+                        }
+                    }
+                }
+                if (workers.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        workers.forEach { worker ->
+                            val isMember = selectedTeamIds.contains(worker.id)
+                            FilterChip(
+                                selected = isMember,
+                                onClick = {
+                                    selectedTeamIds = if (isMember) {
+                                        selectedTeamIds - worker.id
+                                    } else {
+                                        selectedTeamIds + worker.id
+                                    }
+                                },
+                                leadingIcon = if (isMember) {
+                                    { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else null,
                                 label = { Text(worker.name) }
                             )
                         }
@@ -218,7 +378,13 @@ fun CreateEditOrderDialog(
                         errorText = "Nama pelanggan dan alamat wajib diisi."
                         return@Button
                     }
-                    val chosenWorker = workers.firstOrNull { it.id == selectedWorkerId }
+                    val leadWorker = workers.firstOrNull { it.id == projectLeadId }
+                        ?: workers.firstOrNull { selectedTeamIds.contains(it.id) }
+                    val finalTeamIds = (selectedTeamIds + listOfNotNull(leadWorker?.id)).toList()
+                    val teamWorkers = finalTeamIds.mapNotNull { id -> workers.firstOrNull { it.id == id } }
+                    val teamIdsCsv = teamWorkers.joinToString(",") { it.id }
+                    val teamNamesCsv = teamWorkers.joinToString(", ") { it.name }
+
                     val w = widthText.replace(",", ".").toDoubleOrNull() ?: 0.0
                     val h = heightText.replace(",", ".").toDoubleOrNull() ?: 0.0
                     onSave(
@@ -228,8 +394,12 @@ fun CreateEditOrderDialog(
                             customerPhone = customerPhone.trim(),
                             address = address.trim(),
                             stage = stage.name,
-                            assigneeId = chosenWorker?.id ?: "",
-                            assigneeName = chosenWorker?.name ?: (initialOrder?.assigneeName ?: "Tim Bengkel"),
+                            assigneeId = leadWorker?.id ?: "",
+                            assigneeName = leadWorker?.name ?: (initialOrder?.assigneeName ?: "Tim Bengkel"),
+                            projectLeadId = leadWorker?.id ?: "",
+                            projectLeadName = leadWorker?.name ?: (initialOrder?.projectLeadName ?: ""),
+                            teamWorkerIds = teamIdsCsv,
+                            teamWorkerNames = teamNamesCsv,
                             targetDate = targetDate.trim(),
                             widthCm = w,
                             heightCm = h,
@@ -250,6 +420,44 @@ fun CreateEditOrderDialog(
             TextButton(onClick = onDismiss) { Text("Batal") }
         }
     )
+
+    if (showTargetDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = targetDateMillis)
+        DatePickerDialog(
+            onDismissRequest = { showTargetDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            targetDateMillis = millis
+                            targetDate = FormatUtils.formatDateMillis(millis)
+                        }
+                        showTargetDatePicker = false
+                    }
+                ) { Text("Pilih") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTargetDatePicker = false }) { Text("Batal") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showInlineAddWorker && onQuickAddWorker != null) {
+        AddEditWorkerDialog(
+            onDismiss = { showInlineAddWorker = false },
+            onSave = { newWorker ->
+                onQuickAddWorker(newWorker) { saved ->
+                    if (addWorkerTargetIsLead || projectLeadId.isBlank()) {
+                        projectLeadId = saved.id
+                    }
+                    selectedTeamIds = selectedTeamIds + saved.id
+                    showInlineAddWorker = false
+                }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -275,21 +483,27 @@ fun EditSurveyDialog(
     var railType by remember { mutableStateOf(order.railType) }
     var openingSide by remember { mutableStateOf(order.openingSide) }
     var surveyNotes by remember { mutableStateOf(order.surveyNotes) }
-    var photoBase64 by remember { mutableStateOf(order.locationPhotoBase64) }
+    var photoList by remember { mutableStateOf(order.locationPhotos) }
     var isEncodingPhoto by remember { mutableStateOf(false) }
 
     val modelPresets = listOf("Standar 0.5mm", "Super 0.8mm", "Extra Heavy 1.2mm", "Harmonikas")
     val railPresets = listOf("Rel Tanam", "Rel Tempel", "Rel Gantung")
     val openingPresets = listOf("Tengah (2 Arah)", "Kiri", "Kanan")
 
+    val liveWidth = widthText.replace(",", ".").toDoubleOrNull() ?: order.widthCm
+    val liveHeight = heightText.replace(",", ".").toDoubleOrNull() ?: order.heightCm
+
     val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri: Uri? ->
-        if (uri != null) {
+        contract = ActivityResultContracts.PickMultipleVisualMedia(PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM)
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
             isEncodingPhoto = true
             scope.launch {
-                val encoded = PhotoEncodingHelper.encodeUriToBase64(context, uri)
-                if (encoded != null) photoBase64 = encoded
+                val remaining = (PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM - photoList.size).coerceAtLeast(1)
+                val encoded = PhotoEncodingHelper.encodeUrisToBase64List(context, uris, remaining)
+                if (encoded.isNotEmpty()) {
+                    photoList = (photoList + encoded).take(PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM)
+                }
                 isEncodingPhoto = false
             }
         }
@@ -323,6 +537,16 @@ fun EditSurveyDialog(
                         modifier = Modifier.weight(1f).testTag("survey_height_input")
                     )
                 }
+
+                // Live animated blueprint preview reacting in realtime
+                GateBlueprintDiagram(
+                    widthCm = liveWidth,
+                    heightCm = liveHeight,
+                    gateModel = gateModel,
+                    openingSide = openingSide,
+                    railType = railType,
+                    compact = true
+                )
 
                 Text("Model Folding Gate", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -370,36 +594,35 @@ fun EditSurveyDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Foto Lokasi Survei", style = MaterialTheme.typography.labelMedium)
-                if (photoBase64 != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Base64PhotoThumbnail(
-                            base64 = photoBase64,
-                            contentDescription = "Foto lokasi survei",
-                            modifier = Modifier.size(72.dp)
-                        )
-                        TextButton(onClick = { photoBase64 = null }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text("Hapus")
-                        }
+                Text(
+                    text = "Foto Lokasi Survei (${photoList.size}/${PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM})",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                MultiPhotoPickerRow(
+                    photos = photoList,
+                    onRemoveAt = { idx ->
+                        photoList = photoList.filterIndexed { i, _ -> i != idx }
                     }
-                }
+                )
                 OutlinedButton(
                     onClick = {
                         photoPicker.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     },
-                    enabled = !isEncodingPhoto,
+                    enabled = !isEncodingPhoto && photoList.size < PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM,
                     modifier = Modifier.fillMaxWidth().testTag("pick_survey_photo_button")
                 ) {
                     Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (isEncodingPhoto) "Memproses foto..." else "Pilih Foto Lokasi")
+                    Text(
+                        when {
+                            isEncodingPhoto -> "Memproses foto..."
+                            photoList.isEmpty() -> "Pilih Foto Lokasi (Bisa > 1)"
+                            photoList.size >= PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM -> "Maksimal 5 Foto"
+                            else -> "Tambah Foto Lagi (${photoList.size}/${PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM})"
+                        }
+                    )
                 }
             }
         },
@@ -408,7 +631,15 @@ fun EditSurveyDialog(
                 onClick = {
                     val w = widthText.replace(",", ".").toDoubleOrNull() ?: order.widthCm
                     val h = heightText.replace(",", ".").toDoubleOrNull() ?: order.heightCm
-                    onSave(w, h, gateModel, railType, openingSide, surveyNotes, photoBase64)
+                    onSave(
+                        w,
+                        h,
+                        gateModel,
+                        railType,
+                        openingSide,
+                        surveyNotes,
+                        PhotoEncodingHelper.encodePhotoList(photoList)
+                    )
                 },
                 enabled = !isEncodingPhoto,
                 modifier = Modifier.testTag("save_survey_button")
@@ -427,27 +658,33 @@ fun EditSurveyDialog(
 fun AddProgressReportDialog(
     order: WorkOrder,
     workers: List<Worker>,
+    onQuickAddWorker: ((Worker, (Worker) -> Unit) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSubmit: (stage: OrderStage, workerName: String, note: String, photoBase64: String?) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colors = GateThemeColors.current
     val defaultNextStage = order.stageEnum.nextStageOrNull() ?: order.stageEnum
     var selectedStage by remember { mutableStateOf(defaultNextStage) }
-    var workerName by remember { mutableStateOf(order.assigneeName) }
+    var workerName by remember { mutableStateOf(order.effectiveLeadName) }
     var note by remember { mutableStateOf("") }
-    var photoBase64 by remember { mutableStateOf<String?>(null) }
+    var photoList by remember { mutableStateOf<List<String>>(emptyList()) }
     var isEncodingPhoto by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var showInlineAddWorker by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri: Uri? ->
-        if (uri != null) {
+        contract = ActivityResultContracts.PickMultipleVisualMedia(PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM)
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
             isEncodingPhoto = true
             scope.launch {
-                val encoded = PhotoEncodingHelper.encodeUriToBase64(context, uri)
-                if (encoded != null) photoBase64 = encoded
+                val remaining = (PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM - photoList.size).coerceAtLeast(1)
+                val encoded = PhotoEncodingHelper.encodeUrisToBase64List(context, uris, remaining)
+                if (encoded.isNotEmpty()) {
+                    photoList = (photoList + encoded).take(PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM)
+                }
                 isEncodingPhoto = false
             }
         }
@@ -473,8 +710,21 @@ fun AddProgressReportDialog(
                         )
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Pelapor / Pegawai", style = MaterialTheme.typography.labelMedium)
+                    if (onQuickAddWorker != null) {
+                        TextButton(onClick = { showInlineAddWorker = true }) {
+                            Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Tambah Pegawai", color = colors.accentGreen)
+                        }
+                    }
+                }
                 if (workers.isNotEmpty()) {
-                    Text("Pelapor", style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         workers.forEach { w ->
                             FilterChip(
@@ -500,33 +750,36 @@ fun AddProgressReportDialog(
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth().testTag("progress_note_input")
                 )
-                if (photoBase64 != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Base64PhotoThumbnail(
-                            base64 = photoBase64,
-                            contentDescription = "Preview foto progres",
-                            modifier = Modifier.size(72.dp)
-                        )
-                        TextButton(onClick = { photoBase64 = null }) {
-                            Text("Hapus Foto")
-                        }
+
+                Text(
+                    text = "Foto Hasil Kerja (${photoList.size}/${PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM})",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                MultiPhotoPickerRow(
+                    photos = photoList,
+                    onRemoveAt = { idx ->
+                        photoList = photoList.filterIndexed { i, _ -> i != idx }
                     }
-                }
+                )
                 OutlinedButton(
                     onClick = {
                         photoPicker.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     },
-                    enabled = !isEncodingPhoto,
+                    enabled = !isEncodingPhoto && photoList.size < PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM,
                     modifier = Modifier.fillMaxWidth().testTag("pick_progress_photo_button")
                 ) {
                     Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (isEncodingPhoto) "Mengompres foto..." else "Upload Foto Hasil Kerja")
+                    Text(
+                        when {
+                            isEncodingPhoto -> "Mengompres foto..."
+                            photoList.isEmpty() -> "Upload Foto Hasil Kerja (Bisa > 1)"
+                            photoList.size >= PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM -> "Maksimal 5 Foto"
+                            else -> "Tambah Foto Lagi (${photoList.size}/${PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM})"
+                        }
+                    )
                 }
                 if (errorText != null) {
                     Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -540,7 +793,12 @@ fun AddProgressReportDialog(
                         errorText = "Isi catatan progres pekerjaan terlebih dahulu."
                         return@Button
                     }
-                    onSubmit(selectedStage, workerName, note.trim(), photoBase64)
+                    onSubmit(
+                        selectedStage,
+                        workerName,
+                        note.trim(),
+                        PhotoEncodingHelper.encodePhotoList(photoList)
+                    )
                 },
                 enabled = !isEncodingPhoto,
                 modifier = Modifier.testTag("submit_progress_button")
@@ -552,6 +810,77 @@ fun AddProgressReportDialog(
             TextButton(onClick = onDismiss) { Text("Batal") }
         }
     )
+
+    if (showInlineAddWorker && onQuickAddWorker != null) {
+        AddEditWorkerDialog(
+            onDismiss = { showInlineAddWorker = false },
+            onSave = { newWorker ->
+                onQuickAddWorker(newWorker) { saved ->
+                    workerName = saved.name
+                    showInlineAddWorker = false
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun MultiPhotoPickerRow(
+    photos: List<String>,
+    onRemoveAt: (Int) -> Unit
+) {
+    val colors = GateThemeColors.current
+    if (photos.isEmpty()) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        photos.forEachIndexed { index, b64 ->
+            Box(modifier = Modifier.size(80.dp)) {
+                Base64PhotoThumbnail(
+                    base64 = b64,
+                    contentDescription = "Foto ${index + 1}",
+                    modifier = Modifier.size(80.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(GateCharcoal.copy(alpha = 0.86f))
+                        .clickable { onRemoveAt(index) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Hapus foto ${index + 1}",
+                        tint = GateWhite,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+                Surface(
+                    color = colors.surface.copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(4.dp)
+                ) {
+                    Text(
+                        text = "${index + 1}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -785,6 +1114,7 @@ fun AddPayrollEntryDialog(
     onDismiss: () -> Unit,
     onSave: (PayrollEntry) -> Unit
 ) {
+    val colors = GateThemeColors.current
     var selectedWorker by remember {
         mutableStateOf(workers.firstOrNull { it.id == initialWorkerId } ?: workers.firstOrNull())
     }
@@ -873,7 +1203,7 @@ fun AddPayrollEntryDialog(
                     Text(
                         text = "Total: ${FormatUtils.formatRupiah(calculatedAmount)}",
                         style = MaterialTheme.typography.titleSmall,
-                        color = GateThemeColors.current.accentGreen
+                        color = colors.accentGreen
                     )
                 } else {
                     OutlinedTextField(
@@ -887,9 +1217,14 @@ fun AddPayrollEntryDialog(
                 }
 
                 if (orders.isNotEmpty() && isWageType) {
-                    Text("Terkait Order (opsional)", style = MaterialTheme.typography.labelMedium)
+                    Text("Terkait Order / Proyek (sinkron tim)", style = MaterialTheme.typography.labelMedium)
+                    val sortedOrders = remember(orders, selectedWorker) {
+                        val wId = selectedWorker?.id.orEmpty()
+                        orders.sortedByDescending { it.involvesWorker(wId) }
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        orders.take(5).forEach { o ->
+                        sortedOrders.take(6).forEach { o ->
+                            val isAssignedToWorker = selectedWorker?.let { o.involvesWorker(it.id) } ?: false
                             FilterChip(
                                 selected = orderRefId == o.id,
                                 onClick = {
@@ -899,10 +1234,38 @@ fun AddPayrollEntryDialog(
                                     } else {
                                         orderRefId = o.id
                                         orderRefTitle = o.customerName
+                                        if (!o.involvesWorker(selectedWorker?.id.orEmpty()) && o.effectiveLeadId.isNotBlank()) {
+                                            workers.firstOrNull { it.id == o.effectiveLeadId }?.let { lead ->
+                                                selectedWorker = lead
+                                                rateText = lead.baseRate.toString()
+                                            }
+                                        }
                                     }
                                 },
-                                label = { Text("${o.orderCode} • ${o.customerName}") }
+                                label = {
+                                    Text(
+                                        if (isAssignedToWorker) "★ ${o.orderCode} • ${o.customerName}"
+                                        else "${o.orderCode} • ${o.customerName}"
+                                    )
+                                }
                             )
+                        }
+                    }
+                    if (orderRefId.isNotBlank()) {
+                        orders.firstOrNull { it.id == orderRefId }?.let { chosenOrder ->
+                            Surface(
+                                color = colors.emeraldSoft,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, colors.emeraldBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Pemegang: ${chosenOrder.effectiveLeadName} • Tim: ${chosenOrder.teamWorkerNameList.joinToString(", ").ifBlank { chosenOrder.effectiveLeadName }}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.accentGreen,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }

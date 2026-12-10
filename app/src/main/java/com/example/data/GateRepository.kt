@@ -28,7 +28,7 @@ class GateRepository(private val dao: GateDao) {
     fun observePayrollEntries(): Flow<List<PayrollEntry>> = dao.observePayrollEntries()
     fun observeFinanceTransactions(): Flow<List<FinanceTransaction>> = dao.observeFinanceTransactions()
 
-    suspend fun saveWorker(worker: Worker): Result<String> = safeRun {
+    suspend fun saveWorker(worker: Worker): Result<Worker> = safeRun {
         val cleanName = worker.name.trim().take(60)
         require(cleanName.isNotEmpty()) { "Nama pegawai wajib diisi." }
         val now = System.currentTimeMillis()
@@ -44,7 +44,7 @@ class GateRepository(private val dao: GateDao) {
             updatedAt = now
         )
         dao.upsertWorker(entity)
-        id
+        entity
     }
 
     suspend fun deleteWorker(workerId: String): Result<Unit> = safeRun {
@@ -63,6 +63,12 @@ class GateRepository(private val dao: GateDao) {
             "FG-${(now % 900 + 100)}"
         }.take(24)
 
+        val leadId = order.projectLeadId.ifBlank { order.assigneeId }
+        val leadName = order.projectLeadName.ifBlank { order.assigneeName }.trim().take(60)
+        val teamIds = order.teamWorkerIds.trim().ifBlank { leadId }
+        val teamNames = order.teamWorkerNames.trim().ifBlank { leadName.takeIf { it != "Tim Bengkel" }.orEmpty() }
+        val resolvedAssigneeName = leadName.ifEmpty { teamNames.ifEmpty { "Tim Bengkel" } }.take(60)
+
         val entity = order.copy(
             id = id,
             orderCode = code,
@@ -70,7 +76,12 @@ class GateRepository(private val dao: GateDao) {
             customerPhone = order.customerPhone.trim().take(25),
             address = cleanAddress,
             stage = OrderStage.fromRaw(order.stage).name,
-            assigneeName = order.assigneeName.trim().ifEmpty { "Tim Bengkel" }.take(60),
+            assigneeId = leadId,
+            assigneeName = resolvedAssigneeName,
+            projectLeadId = leadId,
+            projectLeadName = leadName,
+            teamWorkerIds = teamIds,
+            teamWorkerNames = teamNames,
             targetDate = order.targetDate.trim().take(30),
             widthCm = order.widthCm.coerceIn(0.0, 5000.0),
             heightCm = order.heightCm.coerceIn(0.0, 2000.0),
@@ -92,6 +103,12 @@ class GateRepository(private val dao: GateDao) {
         require(cleanCustomer.isNotEmpty()) { "Nama pelanggan wajib diisi." }
         require(cleanAddress.isNotEmpty()) { "Alamat wajib diisi." }
 
+        val leadId = order.projectLeadId.ifBlank { order.assigneeId }
+        val leadName = order.projectLeadName.ifBlank { order.assigneeName }.trim().take(60)
+        val teamIds = order.teamWorkerIds.trim().ifBlank { leadId }
+        val teamNames = order.teamWorkerNames.trim().ifBlank { leadName.takeIf { it != "Tim Bengkel" }.orEmpty() }
+        val resolvedAssigneeName = leadName.ifEmpty { teamNames.ifEmpty { "Tim Bengkel" } }.take(60)
+
         dao.upsertWorkOrder(
             order.copy(
                 orderCode = order.orderCode.trim().ifEmpty { "FG-001" }.take(24),
@@ -99,7 +116,12 @@ class GateRepository(private val dao: GateDao) {
                 customerPhone = order.customerPhone.trim().take(25),
                 address = cleanAddress,
                 stage = OrderStage.fromRaw(order.stage).name,
-                assigneeName = order.assigneeName.trim().ifEmpty { "Tim Bengkel" }.take(60),
+                assigneeId = leadId,
+                assigneeName = resolvedAssigneeName,
+                projectLeadId = leadId,
+                projectLeadName = leadName,
+                teamWorkerIds = teamIds,
+                teamWorkerNames = teamNames,
                 targetDate = order.targetDate.trim().take(30),
                 widthCm = order.widthCm.coerceIn(0.0, 5000.0),
                 heightCm = order.heightCm.coerceIn(0.0, 2000.0),
@@ -391,6 +413,10 @@ class GateRepository(private val dao: GateDao) {
             stage = OrderStage.LAS.name,
             assigneeId = w1.id,
             assigneeName = w1.name,
+            projectLeadId = w1.id,
+            projectLeadName = w1.name,
+            teamWorkerIds = "${w1.id},${w2.id}",
+            teamWorkerNames = "${w1.name}, ${w2.name}",
             targetDate = "14 Des 2026",
             widthCm = 360.0,
             heightCm = 265.0,

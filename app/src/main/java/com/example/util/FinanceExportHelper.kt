@@ -1,8 +1,10 @@
 package com.example.util
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -31,6 +33,13 @@ import java.util.zip.ZipOutputStream
 object FinanceExportHelper {
 
     private val fullDateFormat = SimpleDateFormat("dd MMM yyyy", Locale.forLanguageTag("id-ID"))
+    private val shortDateFormat = SimpleDateFormat("dd/MM/yy", Locale.forLanguageTag("id-ID"))
+
+    private data class PdfColumn(
+        val title: String,
+        val width: Float,
+        val alignRight: Boolean = false
+    )
 
     suspend fun exportPdfReport(
         context: Context,
@@ -48,121 +57,386 @@ object FinanceExportHelper {
             val pdf = PdfDocument()
             val pageWidth = 595
             val pageHeight = 842
-            val margin = 40f
+            val margin = 32f
+            val contentWidth = pageWidth - margin * 2f // 531f
+            val footerY = pageHeight - 24f
+            val bottomLimit = pageHeight - 44f
 
-            val titlePaint = Paint().apply {
+            // Palette paints
+            val charcoalBgPaint = Paint().apply {
                 color = Color.parseColor("#101714")
-                textSize = 18f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                style = Paint.Style.FILL
             }
-            val sectionPaint = Paint().apply {
+            val emeraldBarPaint = Paint().apply {
+                color = Color.parseColor("#00C875")
+                style = Paint.Style.FILL
+            }
+            val tableHeaderBgPaint = Paint().apply {
                 color = Color.parseColor("#008C52")
-                textSize = 13f
+                style = Paint.Style.FILL
+            }
+            val zebraBgPaint = Paint().apply {
+                color = Color.parseColor("#F5F7F6")
+                style = Paint.Style.FILL
+            }
+            val whiteBgPaint = Paint().apply {
+                color = Color.WHITE
+                style = Paint.Style.FILL
+            }
+            val kpiCardBgPaint = Paint().apply {
+                color = Color.parseColor("#F7FAF8")
+                style = Paint.Style.FILL
+            }
+            val borderPaint = Paint().apply {
+                color = Color.parseColor("#CFDAD4")
+                style = Paint.Style.STROKE
+                strokeWidth = 0.8f
+            }
+            val strongBorderPaint = Paint().apply {
+                color = Color.parseColor("#008C52")
+                style = Paint.Style.STROKE
+                strokeWidth = 1f
+            }
+
+            // Text paints
+            val bannerTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 16.5f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
-            val bodyPaint = Paint().apply {
-                color = Color.parseColor("#17211D")
-                textSize = 10.5f
-            }
-            val mutedPaint = Paint().apply {
-                color = Color.parseColor("#78837D")
+            val bannerSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#B9CBC3")
                 textSize = 9.5f
             }
-            val linePaint = Paint().apply {
-                color = Color.parseColor("#E0E7E3")
-                strokeWidth = 1f
+            val bannerBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#00C875")
+                textSize = 9.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.RIGHT
+            }
+            val sectionTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#101714")
+                textSize = 11.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val kpiLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#5B6762")
+                textSize = 8.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val kpiValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#17211D")
+                textSize = 11.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val thPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 8.8f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val tdPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#17211D")
+                textSize = 8.5f
+            }
+            val tdBoldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#17211D")
+                textSize = 8.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val tdGreenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#008C52")
+                textSize = 8.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val tdRedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#C73441")
+                textSize = 8.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#78837D")
+                textSize = 8.2f
+            }
+
+            fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
+                val clean = text.replace("\n", " ").trim()
+                if (paint.measureText(clean) <= maxWidth) return clean
+                var end = clean.length
+                while (end > 0 && paint.measureText(clean.substring(0, end) + "…") > maxWidth) {
+                    end--
+                }
+                return if (end <= 0) "" else clean.substring(0, end) + "…"
+            }
+
+            fun drawCellText(
+                c: Canvas,
+                text: String,
+                x: Float,
+                width: Float,
+                baselineY: Float,
+                paint: Paint,
+                alignRight: Boolean
+            ) {
+                val pad = 6f
+                val maxTextWidth = (width - pad * 2f).coerceAtLeast(10f)
+                val clipped = ellipsize(text, paint, maxTextWidth)
+                if (alignRight) {
+                    val textW = paint.measureText(clipped)
+                    c.drawText(clipped, x + width - pad - textW, baselineY, paint)
+                } else {
+                    c.drawText(clipped, x + pad, baselineY, paint)
+                }
             }
 
             var pageNumber = 1
             var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
             var canvas = page.canvas
-            var y = 48f
+            var y = 32f
 
-            fun ensureSpace(needed: Float) {
-                if (y + needed > pageHeight - 44f) {
-                    pdf.finishPage(page)
-                    pageNumber += 1
-                    page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-                    canvas = page.canvas
-                    y = 48f
-                }
-            }
-
-            // Header
-            canvas.drawText("LAPORAN KEUANGAN GATE", margin, y, titlePaint)
-            y += 18f
-            canvas.drawText("Periode ${period.label}: $periodLabel  •  Dicetak: ${fullDateFormat.format(Date())}", margin, y, mutedPaint)
-            y += 14f
-            canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
-            y += 22f
-
-            // Summary section
-            canvas.drawText("ARUS KAS & LABA RUGI PERIODE", margin, y, sectionPaint)
-            y += 18f
-            val netProfit = totalIncome - totalExpense
-            canvas.drawText("Total Pemasukan      : ${FormatUtils.formatRupiah(totalIncome)}", margin, y, bodyPaint)
-            y += 15f
-            canvas.drawText("Total Pengeluaran    : ${FormatUtils.formatRupiah(totalExpense)}", margin, y, bodyPaint)
-            y += 15f
-            canvas.drawText("Laba / Rugi Periode  : ${FormatUtils.formatRupiah(netProfit)}", margin, y, bodyPaint)
-            y += 15f
-            canvas.drawText("Saldo Kas Keseluruhan: ${FormatUtils.formatRupiah(cashBalance)}", margin, y, bodyPaint)
-            y += 22f
-
-            // Top Expenses
-            if (topExpenseCategories.isNotEmpty()) {
-                ensureSpace(80f)
-                canvas.drawText("KATEGORI PENGELUARAN TERBESAR", margin, y, sectionPaint)
-                y += 16f
-                topExpenseCategories.take(6).forEach { item ->
-                    ensureSpace(16f)
-                    val pct = (item.percentage * 100).toInt()
-                    canvas.drawText("- ${item.category.label}: ${FormatUtils.formatRupiah(item.amount)} ($pct%)", margin, y, bodyPaint)
-                    y += 14f
-                }
-                y += 12f
-            }
-
-            // Project Summary
-            if (projectSummaries.isNotEmpty()) {
-                ensureSpace(60f)
-                canvas.drawText("KEUANGAN PER PROYEK", margin, y, sectionPaint)
-                y += 16f
-                projectSummaries.forEach { p ->
-                    ensureSpace(34f)
-                    canvas.drawText(
-                        "${p.order.orderCode} - ${p.order.customerName} | Bayar: ${FormatUtils.formatRupiah(p.customerPayments)} | Biaya: ${FormatUtils.formatRupiah(p.totalCosts)} | Laba: ${FormatUtils.formatRupiah(p.profit)}",
-                        margin,
-                        y,
-                        bodyPaint
-                    )
-                    y += 15f
-                }
-                y += 12f
-            }
-
-            // Transactions
-            ensureSpace(50f)
-            canvas.drawText("RINCIAN TRANSAKSI (${transactions.size})", margin, y, sectionPaint)
-            y += 16f
-            transactions.forEach { tx ->
-                ensureSpace(32f)
-                val dateStr = fullDateFormat.format(Date(tx.transactionDateMillis))
-                val sign = if (tx.typeEnum == FinanceType.PEMASUKAN) "+" else "-"
-                val orderPart = if (tx.orderCode.isNotBlank()) " [${tx.orderCode}]" else ""
+            fun drawPageFooter() {
+                canvas.drawLine(margin, footerY - 12f, pageWidth - margin, footerY - 12f, borderPaint)
                 canvas.drawText(
-                    "$dateStr | ${tx.categoryEnum.label}$orderPart | $sign${FormatUtils.formatRupiah(tx.amount)} (${tx.paymentMethodEnum.label})",
+                    "GATE — Sistem Operasional & Keuangan Bengkel Folding Gate",
                     margin,
-                    y,
-                    bodyPaint
+                    footerY,
+                    footerPaint
                 )
-                y += 13f
-                if (tx.note.isNotBlank()) {
-                    canvas.drawText("   Ket: ${tx.note.take(75)}", margin, y, mutedPaint)
-                    y += 13f
+                val pageLabel = "Halaman $pageNumber"
+                val lw = footerPaint.measureText(pageLabel)
+                canvas.drawText(pageLabel, pageWidth - margin - lw, footerY, footerPaint)
+            }
+
+            fun nextPage() {
+                drawPageFooter()
+                pdf.finishPage(page)
+                pageNumber += 1
+                page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                canvas = page.canvas
+                y = 34f
+            }
+
+            fun ensureSpace(needed: Float, onPageBreak: (() -> Unit)? = null) {
+                if (y + needed > bottomLimit) {
+                    nextPage()
+                    onPageBreak?.invoke()
                 }
             }
 
+            fun drawSectionHeader(title: String) {
+                ensureSpace(34f)
+                canvas.drawRect(margin, y, margin + 4f, y + 13f, emeraldBarPaint)
+                canvas.drawText(title, margin + 10f, y + 11f, sectionTitlePaint)
+                y += 20f
+            }
+
+            fun drawTableHeader(columns: List<PdfColumn>) {
+                val headerH = 22f
+                canvas.drawRect(margin, y, margin + contentWidth, y + headerH, tableHeaderBgPaint)
+                var cx = margin
+                columns.forEach { col ->
+                    drawCellText(canvas, col.title, cx, col.width, y + 14.5f, thPaint, col.alignRight)
+                    cx += col.width
+                }
+                canvas.drawRect(margin, y, margin + contentWidth, y + headerH, strongBorderPaint)
+                y += headerH
+            }
+
+            fun drawTableRow(
+                columns: List<PdfColumn>,
+                cells: List<Pair<String, Paint?>>,
+                isZebra: Boolean
+            ) {
+                val rowH = 20f
+                val bg = if (isZebra) zebraBgPaint else whiteBgPaint
+                canvas.drawRect(margin, y, margin + contentWidth, y + rowH, bg)
+                var cx = margin
+                columns.forEachIndexed { idx, col ->
+                    val (text, customPaint) = cells.getOrNull(idx) ?: ("" to null)
+                    drawCellText(
+                        c = canvas,
+                        text = text,
+                        x = cx,
+                        width = col.width,
+                        baselineY = y + 13.5f,
+                        paint = customPaint ?: tdPaint,
+                        alignRight = col.alignRight
+                    )
+                    if (idx > 0) {
+                        canvas.drawLine(cx, y, cx, y + rowH, borderPaint)
+                    }
+                    cx += col.width
+                }
+                canvas.drawRect(margin, y, margin + contentWidth, y + rowH, borderPaint)
+                y += rowH
+            }
+
+            // 1. Branded Header Banner
+            val bannerRect = RectF(margin, y, margin + contentWidth, y + 66f)
+            canvas.drawRoundRect(bannerRect, 8f, 8f, charcoalBgPaint)
+            canvas.drawRect(margin, y + 6f, margin + 5f, y + 60f, emeraldBarPaint)
+            canvas.drawText("GATE • LAPORAN KEUANGAN BENGKEL", margin + 16f, y + 26f, bannerTitlePaint)
+            canvas.drawText(
+                "Periode ${period.label}: $periodLabel   •   Dicetak: ${fullDateFormat.format(Date())}",
+                margin + 16f,
+                y + 45f,
+                bannerSubPaint
+            )
+            canvas.drawText("DATA LOKAL OFFLINE", margin + contentWidth - 14f, y + 26f, bannerBadgePaint)
+            y += 80f
+
+            // 2. 4-Column KPI Summary Grid
+            val netProfit = totalIncome - totalExpense
+            val kpiGap = 8f
+            val kpiW = (contentWidth - kpiGap * 3f) / 4f
+            val kpiH = 50f
+            val kpis = listOf(
+                Triple("TOTAL PEMASUKAN", FormatUtils.formatRupiah(totalIncome), Color.parseColor("#008C52")),
+                Triple("TOTAL PENGELUARAN", FormatUtils.formatRupiah(totalExpense), Color.parseColor("#C73441")),
+                Triple(
+                    "LABA / RUGI",
+                    FormatUtils.formatRupiah(netProfit),
+                    if (netProfit >= 0L) Color.parseColor("#008C52") else Color.parseColor("#C73441")
+                ),
+                Triple("SALDO KAS", FormatUtils.formatRupiah(cashBalance), Color.parseColor("#17211D"))
+            )
+            kpis.forEachIndexed { idx, (label, value, valColor) ->
+                val kx = margin + idx * (kpiW + kpiGap)
+                val rect = RectF(kx, y, kx + kpiW, y + kpiH)
+                canvas.drawRoundRect(rect, 6f, 6f, kpiCardBgPaint)
+                canvas.drawRoundRect(rect, 6f, 6f, borderPaint)
+                canvas.drawText(ellipsize(label, kpiLabelPaint, kpiW - 14f), kx + 8f, y + 17f, kpiLabelPaint)
+                kpiValuePaint.color = valColor
+                canvas.drawText(ellipsize(value, kpiValuePaint, kpiW - 14f), kx + 8f, y + 37f, kpiValuePaint)
+            }
+            y += kpiH + 20f
+
+            // 3. Tabel Keuangan Per Proyek
+            if (projectSummaries.isNotEmpty()) {
+                val projCols = listOf(
+                    PdfColumn("Kode", 66f),
+                    PdfColumn("Pelanggan & Pemegang", 165f),
+                    PdfColumn("Pembayaran", 100f, alignRight = true),
+                    PdfColumn("Total Biaya", 100f, alignRight = true),
+                    PdfColumn("Laba / Rugi", 100f, alignRight = true)
+                )
+                drawSectionHeader("KEUANGAN PER PROYEK (${projectSummaries.size} Order)")
+                drawTableHeader(projCols)
+
+                projectSummaries.forEachIndexed { idx, p ->
+                    ensureSpace(22f) {
+                        drawTableHeader(projCols)
+                    }
+                    val leadSuffix = if (p.order.effectiveLeadName.isNotBlank()) " (${p.order.effectiveLeadName})" else ""
+                    val profitPaint = if (p.profit >= 0L) tdGreenPaint else tdRedPaint
+                    drawTableRow(
+                        columns = projCols,
+                        cells = listOf(
+                            p.order.orderCode to tdBoldPaint,
+                            "${p.order.customerName}$leadSuffix" to tdPaint,
+                            FormatUtils.formatRupiah(p.customerPayments) to tdGreenPaint,
+                            FormatUtils.formatRupiah(p.totalCosts) to tdPaint,
+                            FormatUtils.formatRupiah(p.profit) to profitPaint
+                        ),
+                        isZebra = idx % 2 == 1
+                    )
+                }
+
+                // Total Row for Projects
+                val totalProjPay = projectSummaries.sumOf { it.customerPayments }
+                val totalProjCost = projectSummaries.sumOf { it.totalCosts }
+                val totalProjProfit = projectSummaries.sumOf { it.profit }
+                ensureSpace(24f)
+                drawTableRow(
+                    columns = projCols,
+                    cells = listOf(
+                        "TOTAL" to tdBoldPaint,
+                        "${projectSummaries.size} Proyek" to tdBoldPaint,
+                        FormatUtils.formatRupiah(totalProjPay) to tdGreenPaint,
+                        FormatUtils.formatRupiah(totalProjCost) to tdBoldPaint,
+                        FormatUtils.formatRupiah(totalProjProfit) to (if (totalProjProfit >= 0L) tdGreenPaint else tdRedPaint)
+                    ),
+                    isZebra = true
+                )
+                y += 18f
+            }
+
+            // 4. Tabel Pengeluaran Terbesar per Kategori
+            if (topExpenseCategories.isNotEmpty()) {
+                val expCols = listOf(
+                    PdfColumn("Kategori Pengeluaran", 271f),
+                    PdfColumn("Total Pengeluaran", 150f, alignRight = true),
+                    PdfColumn("Porsi (%)", 110f, alignRight = true)
+                )
+                drawSectionHeader("PENGELUARAN TERBESAR PER KATEGORI")
+                drawTableHeader(expCols)
+
+                topExpenseCategories.forEachIndexed { idx, item ->
+                    ensureSpace(22f) {
+                        drawTableHeader(expCols)
+                    }
+                    val pct = String.format(Locale.US, "%.1f%%", item.percentage * 100f)
+                    drawTableRow(
+                        columns = expCols,
+                        cells = listOf(
+                            item.category.label to tdPaint,
+                            FormatUtils.formatRupiah(item.amount) to tdRedPaint,
+                            pct to tdBoldPaint
+                        ),
+                        isZebra = idx % 2 == 1
+                    )
+                }
+                y += 18f
+            }
+
+            // 5. Tabel Rincian Transaksi
+            val txCols = listOf(
+                PdfColumn("Tanggal", 64f),
+                PdfColumn("Kategori / Order", 132f),
+                PdfColumn("Metode", 68f),
+                PdfColumn("Keterangan", 162f),
+                PdfColumn("Nominal", 105f, alignRight = true)
+            )
+            drawSectionHeader("RINCIAN TRANSAKSI (${transactions.size})")
+            drawTableHeader(txCols)
+
+            if (transactions.isEmpty()) {
+                ensureSpace(22f)
+                drawTableRow(
+                    columns = txCols,
+                    cells = listOf(
+                        "-" to tdPaint,
+                        "Tidak ada transaksi pada periode ini" to tdPaint,
+                        "-" to tdPaint,
+                        "-" to tdPaint,
+                        "Rp 0" to tdPaint
+                    ),
+                    isZebra = false
+                )
+            } else {
+                transactions.forEachIndexed { idx, tx ->
+                    ensureSpace(22f) {
+                        drawTableHeader(txCols)
+                    }
+                    val dateStr = shortDateFormat.format(Date(tx.transactionDateMillis))
+                    val orderTag = if (tx.orderCode.isNotBlank()) " [${tx.orderCode}]" else ""
+                    val isIncome = tx.typeEnum == FinanceType.PEMASUKAN
+                    val sign = if (isIncome) "+" else "-"
+                    val nominalPaint = if (isIncome) tdGreenPaint else tdRedPaint
+                    drawTableRow(
+                        columns = txCols,
+                        cells = listOf(
+                            dateStr to tdPaint,
+                            "${tx.categoryEnum.label}$orderTag" to tdBoldPaint,
+                            tx.paymentMethodEnum.label to tdPaint,
+                            tx.note.ifBlank { tx.materialName.ifBlank { "-" } } to tdPaint,
+                            "$sign${FormatUtils.formatRupiah(tx.amount)}" to nominalPaint
+                        ),
+                        isZebra = idx % 2 == 1
+                    )
+                }
+            }
+
+            drawPageFooter()
             pdf.finishPage(page)
 
             context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -208,11 +482,12 @@ object FinanceExportHelper {
                 )
             }
 
-            val projHeader = listOf("Kode Order", "Pelanggan", "Pembayaran Pelanggan", "Biaya Bahan", "Biaya Tenaga Kerja", "Biaya Operasional", "Total Biaya", "Keuntungan")
+            val projHeader = listOf("Kode Order", "Pelanggan", "Pemegang Proyek", "Pembayaran Pelanggan", "Biaya Bahan", "Biaya Tenaga Kerja", "Biaya Operasional", "Total Biaya", "Keuntungan")
             val projRows = listOf(projHeader) + projectSummaries.map { p ->
                 listOf(
                     p.order.orderCode,
                     p.order.customerName,
+                    p.order.effectiveLeadName,
                     p.customerPayments.toString(),
                     p.materialCosts.toString(),
                     p.laborCosts.toString(),
@@ -243,7 +518,7 @@ object FinanceExportHelper {
         runCatching {
             val root = JSONObject().apply {
                 put("app", "GATE")
-                put("version", 2)
+                put("version", 3)
                 put("exportedAt", System.currentTimeMillis())
 
                 put("workers", JSONArray().apply {
@@ -273,6 +548,10 @@ object FinanceExportHelper {
                             put("stage", o.stage)
                             put("assigneeId", o.assigneeId)
                             put("assigneeName", o.assigneeName)
+                            put("projectLeadId", o.projectLeadId)
+                            put("projectLeadName", o.projectLeadName)
+                            put("teamWorkerIds", o.teamWorkerIds)
+                            put("teamWorkerNames", o.teamWorkerNames)
                             put("targetDate", o.targetDate)
                             put("widthCm", o.widthCm)
                             put("heightCm", o.heightCm)
@@ -404,6 +683,8 @@ object FinanceExportHelper {
                     val arr = root.optJSONArray("workOrders") ?: JSONArray()
                     for (i in 0 until arr.length()) {
                         val o = arr.getJSONObject(i)
+                        val assigneeId = o.optString("assigneeId")
+                        val assigneeName = o.optString("assigneeName")
                         add(
                             WorkOrder(
                                 id = o.getString("id"),
@@ -412,8 +693,12 @@ object FinanceExportHelper {
                                 customerPhone = o.optString("customerPhone"),
                                 address = o.optString("address"),
                                 stage = o.optString("stage"),
-                                assigneeId = o.optString("assigneeId"),
-                                assigneeName = o.optString("assigneeName"),
+                                assigneeId = assigneeId,
+                                assigneeName = assigneeName,
+                                projectLeadId = o.optString("projectLeadId", assigneeId),
+                                projectLeadName = o.optString("projectLeadName", assigneeName),
+                                teamWorkerIds = o.optString("teamWorkerIds", assigneeId),
+                                teamWorkerNames = o.optString("teamWorkerNames", assigneeName),
                                 targetDate = o.optString("targetDate"),
                                 widthCm = o.optDouble("widthCm", 0.0),
                                 heightCm = o.optDouble("heightCm", 0.0),

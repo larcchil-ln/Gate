@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -16,6 +17,7 @@ import kotlin.math.roundToInt
 object PhotoEncodingHelper {
     private const val MAX_DIMENSION_PX = 480
     private const val MAX_BASE64_LENGTH = 110_000
+    const val MAX_PHOTOS_PER_ITEM = 5
 
     suspend fun encodeUriToBase64(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
         try {
@@ -70,10 +72,46 @@ object PhotoEncodingHelper {
         }
     }
 
+    suspend fun encodeUrisToBase64List(
+        context: Context,
+        uris: List<Uri>,
+        maxCount: Int = MAX_PHOTOS_PER_ITEM
+    ): List<String> = withContext(Dispatchers.IO) {
+        uris.take(maxCount).mapNotNull { uri -> encodeUriToBase64(context, uri) }
+    }
+
+    fun decodePhotoList(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        val trimmed = raw.trim()
+        if (trimmed.startsWith("[")) {
+            return try {
+                val arr = JSONArray(trimmed)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val item = arr.optString(i).trim()
+                        if (item.isNotEmpty()) add(item)
+                    }
+                }
+            } catch (_: Exception) {
+                listOf(trimmed)
+            }
+        }
+        return listOf(trimmed)
+    }
+
+    fun encodePhotoList(photos: List<String>): String? {
+        val clean = photos.map { it.trim() }.filter { it.isNotEmpty() }.take(MAX_PHOTOS_PER_ITEM)
+        return when {
+            clean.isEmpty() -> null
+            clean.size == 1 -> clean.first()
+            else -> JSONArray(clean).toString()
+        }
+    }
+
     fun decodeBase64ToImageBitmap(base64: String?): ImageBitmap? {
-        if (base64.isNullOrBlank()) return null
+        val single = decodePhotoList(base64).firstOrNull() ?: return null
         return try {
-            val bytes = Base64.decode(base64, Base64.DEFAULT)
+            val bytes = Base64.decode(single, Base64.DEFAULT)
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
             bitmap.asImageBitmap()
         } catch (_: Exception) {

@@ -21,8 +21,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Person
@@ -59,10 +61,10 @@ import com.example.model.OrderStage
 import com.example.model.ProgressReport
 import com.example.model.WorkOrder
 import com.example.model.Worker
-import com.example.ui.components.Base64PhotoThumbnail
 import com.example.ui.components.FullScreenPhotoDialog
 import com.example.ui.components.GateBlueprintDiagram
 import com.example.ui.components.GateCard
+import com.example.ui.components.MultiPhotoGalleryRow
 import com.example.ui.components.StageBadge
 import com.example.ui.components.StagePipelineStepper
 import com.example.ui.theme.GateCharcoal
@@ -80,6 +82,7 @@ fun OrderDetailScreen(
     workers: List<Worker>,
     onBack: () -> Unit,
     onUpdateOrder: (WorkOrder) -> Unit,
+    onQuickAddWorker: (Worker, (Worker) -> Unit) -> Unit,
     onUpdateSurvey: (
         order: WorkOrder,
         widthCm: Double,
@@ -252,7 +255,7 @@ fun OrderDetailScreen(
                     item {
                         GateCard {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Info Pelanggan & Lokasi", style = MaterialTheme.typography.titleMedium)
+                                Text("Info Pelanggan, Pemegang & Tim", style = MaterialTheme.typography.titleMedium)
                                 Row(verticalAlignment = Alignment.Top) {
                                     Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = colors.accentGreen, modifier = Modifier.size(19.dp))
                                     Spacer(Modifier.width(8.dp))
@@ -261,9 +264,33 @@ fun OrderDetailScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.Person, contentDescription = null, tint = colors.accentGreen, modifier = Modifier.size(19.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Penanggung Jawab: ${order.assigneeName}", style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        text = "Pemegang Proyek: ${order.effectiveLeadName}",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                val teamNames = order.teamWorkerNameList
+                                if (teamNames.isNotEmpty()) {
+                                    Row(verticalAlignment = Alignment.Top) {
+                                        Icon(Icons.Rounded.Group, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(19.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = "Tim Pekerja (${teamNames.size}): ${teamNames.joinToString(", ")}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colors.textSecondary
+                                        )
+                                    }
+                                }
+                                if (order.targetDate.isNotBlank()) {
+                                    Text(
+                                        text = "Target Selesai: ${order.targetDate}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.accentGreen
+                                    )
+                                }
+
+                                val waUrl = FormatUtils.formatWhatsAppUrl(order.customerPhone)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
                                         onClick = {
                                             val mapIntent = Intent(
@@ -273,14 +300,15 @@ fun OrderDetailScreen(
                                             runCatching { context.startActivity(mapIntent) }
                                         },
                                         shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Icon(Icons.Rounded.Map, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Buka Peta")
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("Peta", maxLines = 1)
                                     }
                                     if (order.customerPhone.isNotBlank()) {
-                                        FilledTonalButton(
+                                        OutlinedButton(
                                             onClick = {
                                                 val dialIntent = Intent(
                                                     Intent.ACTION_DIAL,
@@ -289,15 +317,31 @@ fun OrderDetailScreen(
                                                 runCatching { context.startActivity(dialIntent) }
                                             },
                                             shape = RoundedCornerShape(12.dp),
-                                            colors = ButtonDefaults.filledTonalButtonColors(
-                                                containerColor = colors.emeraldSoft,
-                                                contentColor = colors.accentGreen
-                                            ),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                             modifier = Modifier.weight(1f)
                                         ) {
                                             Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("Hubungi")
+                                            Spacer(Modifier.width(5.dp))
+                                            Text("Telepon", maxLines = 1)
+                                        }
+                                    }
+                                    if (waUrl != null) {
+                                        Button(
+                                            onClick = {
+                                                val waIntent = Intent(Intent.ACTION_VIEW, Uri.parse(waUrl))
+                                                runCatching { context.startActivity(waIntent) }
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = GateEmerald,
+                                                contentColor = GateCharcoal
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                            modifier = Modifier.weight(1.1f).testTag("whatsapp_customer_button")
+                                        ) {
+                                            Icon(Icons.Rounded.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(5.dp))
+                                            Text("WhatsApp", maxLines = 1)
                                         }
                                     }
                                 }
@@ -350,14 +394,14 @@ fun OrderDetailScreen(
                                         text = report.note,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
-                                    if (report.photoBase64 != null) {
+                                    val reportPhotos = report.photos
+                                    if (reportPhotos.isNotEmpty()) {
                                         Spacer(Modifier.height(10.dp))
-                                        Base64PhotoThumbnail(
-                                            base64 = report.photoBase64,
-                                            contentDescription = "Foto hasil kerja",
-                                            modifier = Modifier.fillMaxWidth().height(175.dp),
-                                            onClick = {
-                                                previewPhoto = report.photoBase64 to "${report.stageEnum.label} • ${report.workerName}"
+                                        MultiPhotoGalleryRow(
+                                            photos = reportPhotos,
+                                            contentDescriptionPrefix = "Foto hasil kerja",
+                                            onPhotoClick = { idx, b64 ->
+                                                previewPhoto = b64 to "${report.stageEnum.label} • ${report.workerName} (Foto ${idx + 1})"
                                             }
                                         )
                                     }
@@ -441,14 +485,17 @@ fun OrderDetailScreen(
                     item {
                         GateCard {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Foto Lokasi Survei", style = MaterialTheme.typography.titleMedium)
-                                if (order.locationPhotoBase64 != null) {
-                                    Base64PhotoThumbnail(
-                                        base64 = order.locationPhotoBase64,
-                                        contentDescription = "Foto lokasi survei ${order.customerName}",
-                                        modifier = Modifier.fillMaxWidth().height(200.dp),
-                                        onClick = {
-                                            previewPhoto = order.locationPhotoBase64 to "Lokasi Survei • ${order.customerName}"
+                                val surveyPhotos = order.locationPhotos
+                                Text(
+                                    text = if (surveyPhotos.isNotEmpty()) "Foto Lokasi Survei (${surveyPhotos.size})" else "Foto Lokasi Survei",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                if (surveyPhotos.isNotEmpty()) {
+                                    MultiPhotoGalleryRow(
+                                        photos = surveyPhotos,
+                                        contentDescriptionPrefix = "Foto lokasi survei ${order.customerName}",
+                                        onPhotoClick = { idx, b64 ->
+                                            previewPhoto = b64 to "Lokasi Survei • ${order.customerName} (Foto ${idx + 1})"
                                         }
                                     )
                                 } else {
@@ -465,7 +512,7 @@ fun OrderDetailScreen(
                                 ) {
                                     Icon(Icons.Rounded.AddAPhoto, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text(if (order.locationPhotoBase64 == null) "Unggah Foto Lokasi" else "Ganti Foto / Edit Survei")
+                                    Text(if (surveyPhotos.isEmpty()) "Unggah Foto Lokasi (Bisa > 1)" else "Kelola Foto / Edit Survei")
                                 }
                             }
                         }
@@ -479,6 +526,7 @@ fun OrderDetailScreen(
         CreateEditOrderDialog(
             initialOrder = order,
             workers = workers,
+            onQuickAddWorker = onQuickAddWorker,
             onDismiss = { showEditOrderDialog = false },
             onSave = { updated ->
                 onUpdateOrder(updated)
@@ -502,6 +550,7 @@ fun OrderDetailScreen(
         AddProgressReportDialog(
             order = order,
             workers = workers,
+            onQuickAddWorker = onQuickAddWorker,
             onDismiss = { showAddProgressDialog = false },
             onSubmit = { stage, workerName, note, photo ->
                 onSubmitProgress(order, stage, workerName, note, photo)

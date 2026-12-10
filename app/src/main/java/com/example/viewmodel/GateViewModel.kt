@@ -57,13 +57,17 @@ data class GateWorkspaceData(
                 .filter { !it.settled && it.typeEnum == PayrollEntryType.BAYAR_KASBON }
                 .sumOf { it.amount }
             val activeKasbon = (kasbon - repaid).coerceAtLeast(0L)
+            val activeLeadCount = activeOrders.count { it.effectiveLeadId == worker.id }
+            val activeAssignedCount = activeOrders.count { it.involvesWorker(worker.id) }
             WorkerPayrollSummary(
                 worker = worker,
                 totalEarned = earned,
                 totalKasbon = kasbon,
                 totalKasbonRepaid = repaid,
                 netTakeHome = earned - activeKasbon,
-                unsettledCount = entries.count { !it.settled }
+                unsettledCount = entries.count { !it.settled },
+                activeLeadProjectCount = activeLeadCount,
+                activeAssignedOrderCount = activeAssignedCount
             )
         }
 
@@ -339,9 +343,17 @@ class GateViewModel(
         }
     }
 
-    fun saveWorker(worker: Worker, onSuccess: () -> Unit = {}) {
-        runMutation("Data pegawai tersimpan", onSuccess) {
-            repository.saveWorker(worker).map { }
+    fun saveWorker(worker: Worker, onSaved: (Worker) -> Unit = {}) {
+        viewModelScope.launch {
+            _isMutating.value = true
+            val result = repository.saveWorker(worker)
+            _isMutating.value = false
+            if (result.isSuccess) {
+                _statusMessage.value = "Data pegawai tersimpan"
+                onSaved(result.getOrThrow())
+            } else {
+                _statusMessage.value = result.exceptionOrNull()?.localizedMessage ?: "Gagal menyimpan pegawai."
+            }
         }
     }
 

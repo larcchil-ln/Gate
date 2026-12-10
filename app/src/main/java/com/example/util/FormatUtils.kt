@@ -52,4 +52,15 @@ object FormatUtils {
         if (epochMillis <= 0L) return "Baru saja"
         return dateTimeFormat.format(Date(epochMillis))
     }
+
+    fun formatWhatsAppUrl(rawPhone: String): String? {
+        val digits = rawPhone.filter { it.isDigit() }
+        if (digits.length < 8) return null
+        val normalized = when {
+            digits.startsWith("0") -> "62" + digits.drop(1)
+            digits.startsWith("8") -> "62$digits"
+            else -> digits
+        }
+        return "https://wa.me/$normalized"
+    }
 }
