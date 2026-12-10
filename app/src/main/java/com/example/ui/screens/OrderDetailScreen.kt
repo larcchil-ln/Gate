@@ -64,12 +64,15 @@ import com.example.model.Worker
 import com.example.ui.components.FullScreenPhotoDialog
 import com.example.ui.components.GateBlueprintDiagram
 import com.example.ui.components.GateCard
+import com.example.ui.components.GateEmeraldTopHeader
+import com.example.ui.components.GatePillTab
 import com.example.ui.components.MultiPhotoGalleryRow
 import com.example.ui.components.StageBadge
 import com.example.ui.components.StagePipelineStepper
 import com.example.ui.theme.GateCharcoal
 import com.example.ui.theme.GateEmerald
 import com.example.ui.theme.GateThemeColors
+import com.example.ui.theme.GateWhite
 import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.FormatUtils
 import java.util.Locale
@@ -107,60 +110,53 @@ fun OrderDetailScreen(
 
     if (order == null) {
         Scaffold(
-            containerColor = colors.background,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = colors.surface,
-                        titleContentColor = colors.textPrimary
-                    ),
-                    title = { Text("Detail Order") },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
-                        }
-                    }
-                )
-            }
+            containerColor = colors.background
         ) { padding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(colors.background)
-                    .padding(padding)
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(bottom = padding.calculateBottomPadding())
             ) {
-                Text("Order tidak ditemukan atau sudah dihapus.", color = colors.textPrimary)
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = onBack, shape = RoundedCornerShape(12.dp)) { Text("Kembali") }
+                GateEmeraldTopHeader(
+                    title = "Detail Order",
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = GateWhite)
+                        }
+                    }
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Order tidak ditemukan atau sudah dihapus.", color = colors.textPrimary)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = onBack, shape = RoundedCornerShape(12.dp)) { Text("Kembali") }
+                }
             }
         }
         return
     }
 
     Scaffold(
-        containerColor = colors.background,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.surface,
-                    titleContentColor = colors.textPrimary
-                ),
-                title = {
-                    Column {
-                        Text(order.customerName, maxLines = 1)
-                        Text(
-                            text = "${order.orderCode} • ${order.assigneeName}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary
-                        )
-                    }
-                },
+        containerColor = colors.background
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background)
+                .padding(bottom = innerPadding.calculateBottomPadding())
+        ) {
+            GateEmeraldTopHeader(
+                title = order.customerName,
+                subtitle = "${order.orderCode} • Pemegang: ${order.effectiveLeadName}",
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("detail_back_button")) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = GateWhite)
                     }
                 },
                 actions = {
@@ -168,38 +164,34 @@ fun OrderDetailScreen(
                         onClick = { showEditOrderDialog = true },
                         modifier = Modifier.testTag("edit_order_action")
                     ) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Edit order")
+                        Icon(Icons.Rounded.Edit, contentDescription = "Edit order", tint = GateWhite)
                     }
                     IconButton(
                         onClick = { showDeleteConfirm = true },
                         modifier = Modifier.testTag("delete_order_action")
                     ) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Hapus order")
+                        Icon(Icons.Rounded.Delete, contentDescription = "Hapus order", tint = GateWhite)
                     }
                 }
             )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(colors.background)
-                .padding(innerPadding)
-        ) {
-            SecondaryTabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = colors.surface,
-                contentColor = colors.accentGreen
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Tab(
+                GatePillTab(
+                    label = "Progres Kerja",
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Progres Kerja") }
+                    modifier = Modifier.weight(1f)
                 )
-                Tab(
+                GatePillTab(
+                    label = "Ukuran Survei",
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Ukuran Survei") }
+                    modifier = Modifier.weight(1f)
                 )
             }
 

@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,18 +13,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
@@ -32,6 +35,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,14 +45,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.model.PayScheme
 import com.example.model.PayrollEntry
 import com.example.model.PayrollEntryType
 import com.example.model.WorkOrder
@@ -55,11 +63,12 @@ import com.example.model.Worker
 import com.example.model.WorkerPayrollSummary
 import com.example.ui.components.EmptyWorkshopState
 import com.example.ui.components.GateCard
-import com.example.ui.components.GateScreenHeader
+import com.example.ui.components.GateEmeraldTopHeader
+import com.example.ui.components.GatePillTab
 import com.example.ui.theme.GateCharcoal
 import com.example.ui.theme.GateEmerald
+import com.example.ui.theme.GateForestMid
 import com.example.ui.theme.GateThemeColors
-import com.example.ui.theme.GateWarning
 import com.example.ui.theme.GateWhite
 import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.FormatUtils
@@ -83,10 +92,30 @@ fun PayrollScreen(
     var editingWorker by remember { mutableStateOf<Worker?>(null) }
     var showAddPayrollDialog by remember { mutableStateOf(false) }
     var payrollInitialType by remember { mutableStateOf(PayrollEntryType.UPAH_HARIAN) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedPayScheme by remember { mutableStateOf<PayScheme?>(null) }
 
-    val filteredEntries = remember(entries, selectedWorkerId) {
-        if (selectedWorkerId == null) entries
-        else entries.filter { it.workerId == selectedWorkerId }
+    val filteredSummaries = remember(summaries, selectedPayScheme, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        summaries.filter { s ->
+            val matchScheme = selectedPayScheme == null || s.worker.paySchemeEnum == selectedPayScheme
+            val matchQ = q.isEmpty() ||
+                s.worker.name.lowercase().contains(q) ||
+                s.worker.roleEnum.label.lowercase().contains(q)
+            matchScheme && matchQ
+        }
+    }
+
+    val filteredEntries = remember(entries, selectedWorkerId, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        entries.filter { entry ->
+            val matchWorker = selectedWorkerId == null || entry.workerId == selectedWorkerId
+            val matchQ = q.isEmpty() ||
+                entry.workerName.lowercase().contains(q) ||
+                entry.note.lowercase().contains(q) ||
+                entry.orderRefTitle.lowercase().contains(q)
+            matchWorker && matchQ
+        }
     }
 
     val totalEarned = summaries.sumOf { it.totalEarned }
@@ -102,217 +131,272 @@ fun PayrollScreen(
                         payrollInitialType = PayrollEntryType.UPAH_HARIAN
                         showAddPayrollDialog = true
                     },
-                    containerColor = GateEmerald,
-                    contentColor = GateCharcoal,
+                    containerColor = if (colors.isOledDark) GateEmerald else GateForestMid,
+                    contentColor = if (colors.isOledDark) GateCharcoal else GateWhite,
+                    shape = RoundedCornerShape(99.dp),
                     icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                    text = { Text("Catat Upah / Kasbon") },
+                    text = { Text("Catat Upah / Kasbon", fontWeight = FontWeight.Bold) },
                     modifier = Modifier.testTag("fab_add_payroll")
                 )
             }
         }
     ) { innerPadding ->
-        if (workers.isEmpty()) {
-            EmptyWorkshopState(
-                title = "Belum Ada Data Pegawai",
-                subtitle = "Daftarkan pegawai survei, tukang potong, tukang las, atau tim pasang beserta tarif harian atau borongan.",
-                actionLabel = "Tambah Pegawai",
-                onAction = { showAddWorkerDialog = true },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colors.background)
-                    .statusBarsPadding()
-                    .padding(innerPadding)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background)
+                .padding(bottom = innerPadding.calculateBottomPadding())
+        ) {
+            GateEmeraldTopHeader(
+                title = "Upah & Kasbon",
+                subtitle = "Rekap gaji harian, borongan & potongan pinjaman",
+                badgeText = "${workers.size} Pegawai",
+                actions = {
+                    IconButton(onClick = { showAddWorkerDialog = true }) {
+                        Icon(
+                            Icons.Rounded.PersonAdd,
+                            contentDescription = "Pegawai Baru",
+                            tint = GateWhite
+                        )
+                    }
+                    if (workers.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                payrollInitialType = PayrollEntryType.UPAH_HARIAN
+                                showAddPayrollDialog = true
+                            }
+                        ) {
+                            Icon(
+                                Icons.Rounded.Add,
+                                contentDescription = "Catat Upah",
+                                tint = GateWhite
+                            )
+                        }
+                    }
+                },
+                bottomContent = if (workers.isNotEmpty()) {
+                    {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("Cari nama pegawai, proyek, atau catatan...") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Rounded.Search,
+                                    contentDescription = null,
+                                    tint = colors.accentGreen
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = colors.surface,
+                                unfocusedContainerColor = colors.surface,
+                                focusedBorderColor = GateEmerald,
+                                unfocusedBorderColor = Color.Transparent
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else null
             )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colors.background)
-                    .statusBarsPadding()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 92.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                item {
-                    GateScreenHeader(
-                        title = "Upah & Kasbon",
-                        subtitle = "Rekap gaji harian, borongan, dan potongan pinjaman pegawai",
-                        badgeText = "${workers.size} Pegawai"
-                    )
-                }
 
-                // Sleek Hero Summary Banner
-                item {
-                    GateCard(
-                        containerColor = colors.heroCardBg,
-                        borderColor = colors.heroCardBorder,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(18.dp)) {
-                            Text(
-                                text = "TOTAL GAJI BERSIH SIAP BAYAR",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = GateWhite.copy(alpha = 0.72f)
+            if (workers.isEmpty()) {
+                EmptyWorkshopState(
+                    title = "Belum Ada Data Pegawai",
+                    subtitle = "Daftarkan pegawai survei, tukang potong, tukang las, atau tim pasang beserta tarif harian atau borongan.",
+                    actionLabel = "Tambah Pegawai",
+                    onAction = { showAddWorkerDialog = true },
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 92.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Scheme Pill Tabs matching Reference Screen 4
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GatePillTab(
+                                label = "Semua (${workers.size})",
+                                selected = selectedPayScheme == null,
+                                onClick = { selectedPayScheme = null },
+                                modifier = Modifier.weight(1f)
                             )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = FormatUtils.formatRupiah(totalNetPayable),
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = GateEmerald
+                            GatePillTab(
+                                label = "Harian (${workers.count { it.paySchemeEnum == PayScheme.HARIAN }})",
+                                selected = selectedPayScheme == PayScheme.HARIAN,
+                                onClick = { selectedPayScheme = PayScheme.HARIAN },
+                                modifier = Modifier.weight(1f)
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Dihitung otomatis: upah kotor dikurangi kasbon aktif",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = GateWhite.copy(alpha = 0.65f)
+                            GatePillTab(
+                                label = "Borongan (${workers.count { it.paySchemeEnum == PayScheme.BORONGAN }})",
+                                selected = selectedPayScheme == PayScheme.BORONGAN,
+                                onClick = { selectedPayScheme = PayScheme.BORONGAN },
+                                modifier = Modifier.weight(1f)
                             )
-                            Spacer(Modifier.height(14.dp))
+                        }
+                    }
+
+                    // 2x2 Summary KPI Cards matching Reference Screen 4
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Column {
-                                    Text(
-                                        text = "Upah Kotor",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = GateWhite.copy(alpha = 0.7f)
-                                    )
-                                    Text(
-                                        text = FormatUtils.formatRupiah(totalEarned),
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = PlusJakartaSansFamily,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = GateWhite
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = "Potongan Kasbon",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = GateWhite.copy(alpha = 0.7f)
-                                    )
-                                    Text(
-                                        text = FormatUtils.formatRupiah(totalActiveKasbon),
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = PlusJakartaSansFamily,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = GateWarning
-                                    )
+                                PayrollStatTile(
+                                    label = "Total Upah",
+                                    value = FormatUtils.formatRupiah(totalEarned),
+                                    valueColor = colors.textPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                PayrollStatTile(
+                                    label = "Sisa Kasbon",
+                                    value = FormatUtils.formatRupiah(totalActiveKasbon),
+                                    valueColor = colors.danger,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                PayrollStatTile(
+                                    label = "Gaji Bersih",
+                                    value = FormatUtils.formatRupiah(totalNetPayable),
+                                    valueColor = colors.accentGreen,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                PayrollStatTile(
+                                    label = "Jumlah Pekerja",
+                                    value = workers.size.toString(),
+                                    valueColor = colors.textPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    // Quick Actions Row
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showAddWorkerDialog = true },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).testTag("add_worker_button")
+                            ) {
+                                Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Pegawai Baru")
+                            }
+                            FilledTonalButton(
+                                onClick = {
+                                    payrollInitialType = PayrollEntryType.KASBON
+                                    showAddPayrollDialog = true
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = colors.emeraldSoft,
+                                    contentColor = colors.accentGreen
+                                ),
+                                modifier = Modifier.weight(1f).testTag("quick_kasbon_button")
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Catat Kasbon")
+                            }
+                        }
+                    }
+
+                    // Daftar Pekerja Header
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Daftar Pekerja (${filteredSummaries.size})",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary
+                            )
+                            if (selectedWorkerId != null) {
+                                TextButton(onClick = { onSelectWorker(null) }) {
+                                    Text("Tampilkan Semua", color = colors.accentGreen)
                                 }
                             }
                         }
                     }
-                }
 
-                // Quick Actions Row
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { showAddWorkerDialog = true },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f).testTag("add_worker_button")
-                        ) {
-                            Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Pegawai Baru")
-                        }
-                        FilledTonalButton(
-                            onClick = {
-                                payrollInitialType = PayrollEntryType.KASBON
-                                showAddPayrollDialog = true
+                    items(filteredSummaries, key = { it.worker.id }) { summary ->
+                        WorkerSummaryCard(
+                            summary = summary,
+                            isSelected = selectedWorkerId == summary.worker.id,
+                            onSelect = {
+                                onSelectWorker(if (selectedWorkerId == summary.worker.id) null else summary.worker.id)
                             },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = colors.emeraldSoft,
-                                contentColor = colors.accentGreen
-                            ),
-                            modifier = Modifier.weight(1f).testTag("quick_kasbon_button")
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Catat Kasbon")
-                        }
-                    }
-                }
-
-                // Worker Summaries
-                item {
-                    Text(
-                        text = "Rekap Per Pegawai (${summaries.size})",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.textPrimary
-                    )
-                }
-
-                items(summaries, key = { it.worker.id }) { summary ->
-                    WorkerSummaryCard(
-                        summary = summary,
-                        isSelected = selectedWorkerId == summary.worker.id,
-                        onSelect = {
-                            onSelectWorker(if (selectedWorkerId == summary.worker.id) null else summary.worker.id)
-                        },
-                        onEdit = { editingWorker = summary.worker },
-                        onDelete = { onDeleteWorker(summary.worker.id) }
-                    )
-                }
-
-                // Ledger History Header + Filter Chips
-                item {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Riwayat Upah & Kasbon",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.textPrimary
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = selectedWorkerId == null,
-                            onClick = { onSelectWorker(null) },
-                            label = { Text("Semua (${entries.size})") }
+                            onEdit = { editingWorker = summary.worker },
+                            onDelete = { onDeleteWorker(summary.worker.id) }
                         )
-                        workers.forEach { w ->
-                            FilterChip(
-                                selected = selectedWorkerId == w.id,
-                                onClick = {
-                                    onSelectWorker(if (selectedWorkerId == w.id) null else w.id)
-                                },
-                                label = { Text(w.name) }
-                            )
-                        }
                     }
-                }
 
-                if (filteredEntries.isEmpty()) {
+                    // Ledger History Header + Filter Chips
                     item {
-                        GateCard(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "Belum ada transaksi upah atau kasbon untuk pilihan ini.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary,
-                                modifier = Modifier.padding(16.dp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Riwayat Upah & Kasbon",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = colors.textPrimary
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = selectedWorkerId == null,
+                                onClick = { onSelectWorker(null) },
+                                label = { Text("Semua (${entries.size})") }
                             )
+                            workers.forEach { w ->
+                                FilterChip(
+                                    selected = selectedWorkerId == w.id,
+                                    onClick = {
+                                        onSelectWorker(if (selectedWorkerId == w.id) null else w.id)
+                                    },
+                                    label = { Text(w.name) }
+                                )
+                            }
                         }
                     }
-                } else {
-                    items(filteredEntries, key = { it.id }) { entry ->
-                        PayrollEntryCard(
-                            entry = entry,
-                            onSettle = { onSettleEntry(entry.id) },
-                            onDelete = { onDeleteEntry(entry.id) }
-                        )
+
+                    if (filteredEntries.isEmpty()) {
+                        item {
+                            GateCard(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = "Belum ada transaksi upah atau kasbon untuk pilihan ini.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        items(filteredEntries, key = { it.id }) { entry ->
+                            PayrollEntryCard(
+                                entry = entry,
+                                onSettle = { onSettleEntry(entry.id) },
+                                onDelete = { onDeleteEntry(entry.id) }
+                            )
+                        }
                     }
                 }
             }
@@ -356,6 +440,37 @@ fun PayrollScreen(
 }
 
 @Composable
+private fun PayrollStatTile(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val colors = GateThemeColors.current
+    GateCard(modifier = modifier) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textSecondary
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun WorkerSummaryCard(
     summary: WorkerPayrollSummary,
     isSelected: Boolean,
@@ -371,14 +486,34 @@ private fun WorkerSummaryCard(
         borderColor = if (isSelected) colors.emerald else colors.outline,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Surface(
+                    shape = CircleShape,
+                    color = colors.emeraldSoft,
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = worker.name,
+                            tint = colors.accentGreen,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(worker.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Text(
+                        text = worker.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text(
                         text = "${worker.roleEnum.label} • ${worker.paySchemeEnum.label} (${FormatUtils.formatRupiah(worker.baseRate)})",
                         style = MaterialTheme.typography.bodySmall,
@@ -387,7 +522,7 @@ private fun WorkerSummaryCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     if (summary.activeLeadProjectCount > 0 || summary.activeAssignedOrderCount > 0) {
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(5.dp))
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -401,7 +536,7 @@ private fun WorkerSummaryCard(
                                         text = "Pemegang ${summary.activeLeadProjectCount} Proyek",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = colors.accentGreen,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -414,36 +549,49 @@ private fun WorkerSummaryCard(
                                         text = "${summary.activeAssignedOrderCount} Order Aktif",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.textSecondary,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )
                                 }
                             }
                         }
                     }
                 }
-                Row {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Edit ${worker.name}", tint = colors.textSecondary, modifier = Modifier.size(19.dp))
-                    }
-                    IconButton(onClick = onDelete) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Hapus ${worker.name}", tint = colors.textSecondary, modifier = Modifier.size(19.dp))
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = FormatUtils.formatRupiah(summary.netTakeHome),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = colors.accentGreen
+                    )
+                    Row {
+                        IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "Edit ${worker.name}", tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                        }
+                        IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Hapus ${worker.name}", tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+
+            Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(colors.surfaceVariant)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text("Total Upah", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Upah:", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Text(
                         FormatUtils.formatRupiah(summary.totalEarned),
-                        style = MaterialTheme.typography.bodyMedium.copy(
+                        style = MaterialTheme.typography.bodySmall.copy(
                             fontFamily = PlusJakartaSansFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum"
@@ -451,28 +599,16 @@ private fun WorkerSummaryCard(
                         color = colors.textPrimary
                     )
                 }
-                Column {
-                    Text("Sisa Kasbon", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Kasbon:", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Text(
                         FormatUtils.formatRupiah(summary.activeKasbonBalance),
-                        style = MaterialTheme.typography.bodyMedium.copy(
+                        style = MaterialTheme.typography.bodySmall.copy(
                             fontFamily = PlusJakartaSansFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum"
                         ),
                         color = if (summary.activeKasbonBalance > 0) colors.danger else colors.textPrimary
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Gaji Bersih", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    Text(
-                        FormatUtils.formatRupiah(summary.netTakeHome),
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = PlusJakartaSansFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = colors.accentGreen
                     )
                 }
             }

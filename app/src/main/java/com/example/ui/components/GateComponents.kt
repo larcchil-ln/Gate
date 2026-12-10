@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,10 +38,10 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,8 +56,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -73,6 +77,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.model.OrderStage
 import com.example.ui.theme.GateCharcoal
+import com.example.ui.theme.GateEmerald
+import com.example.ui.theme.GateForestBright
+import com.example.ui.theme.GateForestDark
+import com.example.ui.theme.GateForestMid
 import com.example.ui.theme.GateThemeColors
 import com.example.ui.theme.GateWhite
 import com.example.ui.theme.PlusJakartaSansFamily
@@ -81,7 +89,7 @@ import com.example.util.PhotoEncodingHelper
 import kotlin.math.roundToInt
 
 /**
- * Standard GATE minimalist card with subtle shadow and crisp hairline border.
+ * Standard GATE minimalist card with soft shadow, rounded corners, and crisp hairline border.
  */
 @Composable
 fun GateCard(
@@ -99,10 +107,226 @@ fun GateCard(
         modifier = cardModifier,
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = resolvedContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isOledDark) 0.dp else 1.5.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isOledDark) 0.dp else 2.dp),
         border = BorderStroke(1.dp, resolvedBorder)
     ) {
         Column(content = content)
+    }
+}
+
+/**
+ * Rich Forest-Emerald gradient card for balance, payroll, and project summaries.
+ */
+@Composable
+fun GateEmeraldGradientCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val colors = GateThemeColors.current
+    val shape = MaterialTheme.shapes.large
+    val brush = if (colors.isOledDark) {
+        Brush.linearGradient(
+            colors = listOf(Color(0xFF0A3A26), Color(0xFF062317), Color(0xFF0B2E20)),
+            start = Offset(0f, 0f),
+            end = Offset(900f, 600f)
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(GateForestBright, GateForestMid, GateForestDark),
+            start = Offset(0f, 0f),
+            end = Offset(900f, 600f)
+        )
+    }
+    Box(
+        modifier = modifier
+            .shadow(
+                elevation = if (colors.isOledDark) 0.dp else 10.dp,
+                shape = shape,
+                ambientColor = GateForestMid.copy(alpha = 0.35f),
+                spotColor = GateForestDark.copy(alpha = 0.35f)
+            )
+            .clip(shape)
+            .background(brush)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+    ) {
+        // Subtle radial glow inside top-right corner
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(GateEmerald.copy(alpha = 0.22f), Color.Transparent),
+                        center = Offset(720f, 40f),
+                        radius = 480f
+                    )
+                )
+        )
+        Surface(
+            color = Color.Transparent,
+            shape = shape,
+            border = BorderStroke(1.dp, GateWhite.copy(alpha = if (colors.isOledDark) 0.14f else 0.18f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(content = content)
+        }
+    }
+}
+
+/**
+ * Unified top emerald header bar matching the reference design across Order, Stok, Upah, Keuangan, and Detail.
+ */
+@Composable
+fun GateEmeraldTopHeader(
+    title: String,
+    subtitle: String? = null,
+    badgeText: String? = null,
+    navigationIcon: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    bottomContent: (@Composable ColumnScope.() -> Unit)? = null
+) {
+    val colors = GateThemeColors.current
+    val headerBrush = Brush.linearGradient(
+        colors = listOf(colors.headerStart, colors.headerEnd),
+        start = Offset(0f, 0f),
+        end = Offset(900f, 400f)
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(headerBrush)
+            .statusBarsPadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = if (navigationIcon != null) 8.dp else 18.dp,
+                    end = 14.dp,
+                    top = 10.dp,
+                    bottom = if (bottomContent != null) 14.dp else 14.dp
+                )
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (navigationIcon != null) {
+                        navigationIcon()
+                        Spacer(Modifier.width(4.dp))
+                    } else {
+                        Surface(
+                            color = GateWhite.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, GateWhite.copy(alpha = 0.16f))
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_splash_logo),
+                                contentDescription = "Logo GATE",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .padding(5.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = GateWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (!badgeText.isNullOrBlank()) {
+                                Surface(
+                                    color = GateEmerald.copy(alpha = 0.22f),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, GateEmerald.copy(alpha = 0.45f))
+                                ) {
+                                    Text(
+                                        text = badgeText,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = GateEmerald,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = GateWhite.copy(alpha = 0.78f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    content = actions
+                )
+            }
+            if (bottomContent != null) {
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier.padding(start = if (navigationIcon != null) 10.dp else 0.dp),
+                    content = bottomContent
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Reusable pill-shaped segmented tab button matching the reference capsule tabs.
+ */
+@Composable
+fun GatePillTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = GateThemeColors.current
+    val bg = if (selected) colors.accentGreen else colors.surface
+    val fg = if (selected) GateWhite else colors.textSecondary
+    val border = if (selected) colors.accentGreen else colors.outline
+    Surface(
+        onClick = onClick,
+        color = bg,
+        shape = RoundedCornerShape(99.dp),
+        border = BorderStroke(1.dp, border),
+        modifier = modifier
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            ),
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+        )
     }
 }
 
@@ -463,7 +687,6 @@ fun GateBlueprintDiagram(
                     val availW = (size.width - padLeft - padRight).coerceAtLeast(80f)
                     val availH = (size.height - padTop - padBottom).coerceAtLeast(50f)
 
-                    // Fit gate rectangle smoothly inside available space preserving realtime aspectRatio
                     var gateW = availW
                     var gateH = gateW / animatedRatio
                     if (gateH > availH) {
@@ -493,7 +716,6 @@ fun GateBlueprintDiagram(
                     drawLine(colors.accentGreen, Offset(startX - 19f, startY), Offset(startX - 9f, startY), strokeWidth = 2.6f)
                     drawLine(colors.accentGreen, Offset(startX - 19f, startY + gateH), Offset(startX - 9f, startY + gateH), strokeWidth = 2.6f)
 
-                    // Dimension text labels using nativeCanvas
                     val dimPaint = android.graphics.Paint().apply {
                         color = colors.accentGreen.toArgb()
                         textSize = if (compact) 22f else 24f
@@ -517,7 +739,6 @@ fun GateBlueprintDiagram(
                     )
                     drawContext.canvas.nativeCanvas.restore()
 
-                    // Outer structural opening frame
                     val frameStroke = if (isHeavy) 5.5f else 4f
                     drawRect(
                         color = colors.blueprintLine.copy(alpha = 0.85f),
@@ -534,7 +755,6 @@ fun GateBlueprintDiagram(
                         )
                     }
 
-                    // Rail visualization according to railType
                     if (isHangingRail) {
                         drawLine(
                             color = colors.emerald,
@@ -564,13 +784,11 @@ fun GateBlueprintDiagram(
                         )
                     }
 
-                    // Helper to draw a folding wing (set of slats + scissor lattices)
                     fun drawWing(wingLeft: Float, fullWidth: Float, slats: Int, anchorLeft: Boolean) {
                         val currentW = (fullWidth * (1f - foldProgress)).coerceAtLeast(fullWidth * 0.22f)
                         val wingStart = if (anchorLeft) wingLeft else (wingLeft + fullWidth - currentW)
                         val stepX = currentW / slats.coerceAtLeast(1)
 
-                        // Tinted leaf fill
                         drawRect(
                             color = colors.emerald.copy(alpha = 0.08f),
                             topLeft = Offset(wingStart, startY),
@@ -594,7 +812,6 @@ fun GateBlueprintDiagram(
                             }
                         }
 
-                        // Scissor X-lattice bars
                         val rows = if (isHarmonikas) listOf(0.15f to 0.37f, 0.41f to 0.63f, 0.67f to 0.89f)
                         else listOf(0.18f to 0.42f, 0.60f to 0.84f)
 
@@ -625,7 +842,6 @@ fun GateBlueprintDiagram(
                             val halfW = gateW / 2f
                             drawWing(startX, halfW, halfSlats, anchorLeft = true)
                             drawWing(startX + halfW, halfW, halfSlats, anchorLeft = false)
-                            // Center meeting line
                             val midX = startX + halfW
                             drawLine(
                                 color = colors.emerald,

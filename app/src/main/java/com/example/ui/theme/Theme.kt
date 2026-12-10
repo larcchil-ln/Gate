@@ -25,6 +25,8 @@ data class GatePaletteColors(
     val accentGreen: Color,
     val emeraldSoft: Color,
     val emeraldBorder: Color,
+    val headerStart: Color,
+    val headerEnd: Color,
     val warning: Color,
     val warningSoft: Color,
     val warningText: Color,
@@ -48,14 +50,16 @@ val GateLightPalette = GatePaletteColors(
     accentGreen = GateDarkGreen,
     emeraldSoft = GateEmeraldSoft,
     emeraldBorder = GateEmeraldBorder,
+    headerStart = GateForestDark,
+    headerEnd = GateForestMid,
     warning = GateWarning,
     warningSoft = GateWarningSoft,
     warningText = GateWarningText,
     danger = GateDanger,
     dangerSoft = GateDangerSoft,
     dangerText = GateDangerText,
-    heroCardBg = GateCharcoal,
-    heroCardBorder = Color.Transparent,
+    heroCardBg = GateForestDark,
+    heroCardBorder = GateForestBright.copy(alpha = 0.45f),
     blueprintLine = GateCharcoal
 )
 
@@ -71,14 +75,16 @@ val GateOledDarkPalette = GatePaletteColors(
     accentGreen = GateEmeraldBright,
     emeraldSoft = GateOledEmeraldSoft,
     emeraldBorder = GateOledEmeraldBorder,
+    headerStart = Color(0xFF041D13),
+    headerEnd = Color(0xFF093624),
     warning = GateWarning,
     warningSoft = GateOledWarningSoft,
     warningText = GateWarning,
     danger = GateDanger,
     dangerSoft = GateOledDangerSoft,
     dangerText = GateOledDangerText,
-    heroCardBg = GateOledSurface,
-    heroCardBorder = GateOledOutline,
+    heroCardBg = Color(0xFF082418),
+    heroCardBorder = GateOledEmeraldBorder,
     blueprintLine = GateOledTextPrimary
 )
 
@@ -91,12 +97,12 @@ object GateThemeColors {
 }
 
 private val GateLightColorScheme = lightColorScheme(
-    primary = GateEmerald,
-    onPrimary = GateCharcoal,
+    primary = GateDarkGreen,
+    onPrimary = GateWhite,
     primaryContainer = GateEmeraldSoft,
     onPrimaryContainer = GateDarkGreen,
-    secondary = GateDarkGreen,
-    onSecondary = GateWhite,
+    secondary = GateEmerald,
+    onSecondary = GateCharcoal,
     secondaryContainer = GateSurfaceVariant,
     onSecondaryContainer = GateTextPrimary,
     tertiary = GateWarning,

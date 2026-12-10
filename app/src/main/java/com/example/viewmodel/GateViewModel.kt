@@ -140,6 +140,30 @@ data class GateWorkspaceData(
         }
     }
 
+    fun recent7DaysChartBars(): List<FinanceChartBar> {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        cal.add(Calendar.DAY_OF_YEAR, -6)
+
+        return (0 until 7).map {
+            val start = cal.timeInMillis
+            val label = FormatUtils.formatDayMonth(start)
+            val nextCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+            val end = nextCal.timeInMillis
+            val inRange = financeTransactions.filter { it.transactionDateMillis in start until end }
+            val bar = FinanceChartBar(
+                label = label,
+                income = inRange.filter { it.typeEnum == FinanceType.PEMASUKAN }.sumOf { it.amount },
+                expense = inRange.filter { it.typeEnum == FinanceType.PENGELUARAN }.sumOf { it.amount }
+            )
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+            bar
+        }
+    }
+
     fun filterTransactionsByPeriod(period: ReportPeriod, offsetPeriods: Int): Pair<String, List<FinanceTransaction>> {
         val startCal = Calendar.getInstance()
         startCal.set(Calendar.HOUR_OF_DAY, 0)

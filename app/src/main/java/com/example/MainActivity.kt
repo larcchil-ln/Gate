@@ -3,7 +3,6 @@ package com.example
 import android.app.Application
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,6 +10,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -78,6 +80,7 @@ import com.example.data.GateDatabase
 import com.example.data.GateRepository
 import com.example.model.WorkOrder
 import com.example.ui.screens.AddProgressReportDialog
+import com.example.ui.screens.AppLockScreen
 import com.example.ui.screens.CreateEditOrderDialog
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.FinanceScreen
@@ -85,10 +88,14 @@ import com.example.ui.screens.GateSplashScreen
 import com.example.ui.screens.OrderDetailScreen
 import com.example.ui.screens.OrdersScreen
 import com.example.ui.screens.PayrollScreen
+import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StockScreen
 import com.example.ui.theme.GateTheme
 import com.example.ui.theme.GateThemeColors
 import com.example.ui.theme.GateWhite
+import com.example.util.GateLocalSettingsManager
+import com.example.util.GateThemeMode
+import com.example.util.LocalAdminProfile
 import com.example.util.ThemePreferenceManager
 import com.example.viewmodel.GateViewModel
 
@@ -97,6 +104,7 @@ const val ROUTE_ORDERS = "orders"
 const val ROUTE_STOCK = "stock"
 const val ROUTE_PAYROLL = "payroll"
 const val ROUTE_FINANCE = "finance"
+const val ROUTE_SETTINGS = "settings"
 const val ROUTE_ORDER_DETAIL = "order_detail/{orderId}"
 
 private data class GateNavDestination(
@@ -114,37 +122,90 @@ private val topLevelDestinations = listOf(
     GateNavDestination(ROUTE_FINANCE, "Keuangan", Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet)
 )
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val themePrefs = ThemePreferenceManager(this)
+        val settingsManager = GateLocalSettingsManager(this)
         setContent {
-            var isOledDark by rememberSaveable { mutableStateOf(themePrefs.isOledDarkEnabled()) }
+            var themeModeName by rememberSaveable { mutableStateOf(themePrefs.getThemeMode().name) }
+            val themeMode = remember(themeModeName) {
+                GateThemeMode.entries.firstOrNull { it.name == themeModeName } ?: GateThemeMode.DARK
+            }
+            val systemDark = isSystemInDarkTheme()
+            val isOledDark = when (themeMode) {
+                GateThemeMode.LIGHT -> false
+                GateThemeMode.DARK -> true
+                GateThemeMode.SYSTEM -> systemDark
+            }
+
+            var adminProfile by remember { mutableStateOf(settingsManager.getAdminProfile()) }
+            var wallpaperRev by remember { mutableStateOf(settingsManager.getWallpaperRevision()) }
+            val customWallpaperBitmap = remember(wallpaperRev) {
+                settingsManager.loadHomeWallpaperBitmap()
+            }
+            var appLockEnabled by rememberSaveable { mutableStateOf(settingsManager.isAppLockEnabled()) }
+            var biometricEnabled by rememberSaveable { mutableStateOf(settingsManager.isBiometricEnabled()) }
+            var isAppUnlocked by rememberSaveable {
+                mutableStateOf(!(settingsManager.isAppLockEnabled() && settingsManager.hasPin()))
+            }
             var showSplash by rememberSaveable { mutableStateOf(true) }
 
             LaunchedEffect(isOledDark) {
-                val barStyle = if (isOledDark) {
+                val navStyle = if (isOledDark) {
                     SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                 }
-                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+                    navigationBarStyle = navStyle
+                )
             }
 
             GateTheme(isOledDark = isOledDark) {
                 Crossfade(
-                    targetState = showSplash,
+                    targetState = when {
+                        showSplash -> 0
+                        appLockEnabled && settingsManager.hasPin() && !isAppUnlocked -> 1
+                        else -> 2
+                    },
                     animationSpec = tween(durationMillis = 280),
-                    label = "gate_splash_transition"
-                ) { splashing ->
-                    if (splashing) {
-                        GateSplashScreen(onFinished = { showSplash = false })
-                    } else {
-                        GateOfflineShell(
-                            isOledDark = isOledDark,
-                            onToggleTheme = { dark ->
-                                isOledDark = dark
-                                themePrefs.setOledDarkEnabled(dark)
+                    label = "gate_root_transition"
+                ) { stage ->
+                    when (stage) {
+                        0 -> GateSplashScreen(onFinished = { showSplash = false })
+                        1 -> AppLockScreen(
+                            adminProfile = adminProfile,
+                            biometricEnabled = biometricEnabled,
+                            settingsManager = settingsManager,
+                            onUnlocked = { isAppUnlocked = true }
+                        )
+                        else -> GateOfflineShell(
+                            themeMode = themeMode,
+                            adminProfile = adminProfile,
+                            customWallpaperBitmap = customWallpaperBitmap,
+                            appLockEnabled = appLockEnabled,
+                            biometricEnabled = biometricEnabled,
+                            settingsManager = settingsManager,
+                            onThemeModeChange = { nextMode ->
+                                themeModeName = nextMode.name
+                                themePrefs.setThemeMode(nextMode)
+                            },
+                            onWallpaperUpdated = {
+                                wallpaperRev = System.currentTimeMillis()
+                            },
+                            onAppLockStateChanged = { lockOn, bioOn ->
+                                appLockEnabled = lockOn
+                                biometricEnabled = bioOn
+                            },
+                            onAdminProfileUpdated = {
+                                adminProfile = settingsManager.getAdminProfile()
+                            },
+                            onLockNow = {
+                                if (settingsManager.isAppLockEnabled() && settingsManager.hasPin()) {
+                                    isAppUnlocked = false
+                                }
                             }
                         )
                     }
@@ -156,8 +217,17 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun GateOfflineShell(
-    isOledDark: Boolean,
-    onToggleTheme: (Boolean) -> Unit
+    themeMode: GateThemeMode,
+    adminProfile: LocalAdminProfile,
+    customWallpaperBitmap: ImageBitmap?,
+    appLockEnabled: Boolean,
+    biometricEnabled: Boolean,
+    settingsManager: GateLocalSettingsManager,
+    onThemeModeChange: (GateThemeMode) -> Unit,
+    onWallpaperUpdated: () -> Unit,
+    onAppLockStateChanged: (Boolean, Boolean) -> Unit,
+    onAdminProfileUpdated: () -> Unit,
+    onLockNow: () -> Unit
 ) {
     val viewModel: GateViewModel = viewModel(
         factory = viewModelFactory {
@@ -324,8 +394,9 @@ fun GateOfflineShell(
                             DashboardScreen(
                                 data = data,
                                 isMutating = isMutating,
-                                isOledDark = isOledDark,
-                                onToggleTheme = onToggleTheme,
+                                adminProfile = adminProfile,
+                                customWallpaperBitmap = customWallpaperBitmap,
+                                onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
                                 onOpenOrderDetail = { orderId ->
                                     navController.navigate("order_detail/$orderId")
                                 },
@@ -338,6 +409,29 @@ fun GateOfflineShell(
                                 onNavigateToFinance = { navigateTopLevel(ROUTE_FINANCE) },
                                 onCreateOrderClick = { showCreateOrderDialog = true },
                                 onSeedSampleData = { viewModel.seedStarterData() }
+                            )
+                        }
+
+                        composable(ROUTE_SETTINGS) {
+                            SettingsScreen(
+                                data = data,
+                                themeMode = themeMode,
+                                adminProfile = adminProfile,
+                                customWallpaperBitmap = customWallpaperBitmap,
+                                appLockEnabled = appLockEnabled,
+                                biometricEnabled = biometricEnabled,
+                                settingsManager = settingsManager,
+                                onBack = { navController.popBackStack() },
+                                onThemeModeChange = onThemeModeChange,
+                                onWallpaperUpdated = onWallpaperUpdated,
+                                onAppLockStateChanged = onAppLockStateChanged,
+                                onAdminProfileUpdated = onAdminProfileUpdated,
+                                onLockNow = onLockNow,
+                                onBuildBackupSnapshot = { viewModel.buildBackupSnapshot() },
+                                onRestoreBackupSnapshot = { snap, onSuccess ->
+                                    viewModel.restoreBackupSnapshot(snap, onSuccess)
+                                },
+                                onShowMessage = viewModel::postMessage
                             )
                         }
 

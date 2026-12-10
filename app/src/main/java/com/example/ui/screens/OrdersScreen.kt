@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,25 +26,34 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -55,14 +65,19 @@ import com.example.model.Worker
 import com.example.ui.components.Base64PhotoThumbnail
 import com.example.ui.components.EmptyWorkshopState
 import com.example.ui.components.GateCard
-import com.example.ui.components.GateScreenHeader
+import com.example.ui.components.GateEmeraldTopHeader
+import com.example.ui.components.GatePillTab
 import com.example.ui.components.MiniStageProgressBar
 import com.example.ui.components.StageBadge
 import com.example.ui.theme.GateCharcoal
 import com.example.ui.theme.GateEmerald
+import com.example.ui.theme.GateForestMid
 import com.example.ui.theme.GateThemeColors
+import com.example.ui.theme.GateWhite
 import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.FormatUtils
+
+private enum class OrderGroupTab { ALL, IN_PROGRESS, DONE }
 
 @Composable
 fun OrdersScreen(
@@ -78,8 +93,19 @@ fun OrdersScreen(
     onCreateOrderClick: () -> Unit
 ) {
     val colors = GateThemeColors.current
-    val filteredOrders = remember(orders, searchQuery, selectedStage, selectedWorkerId) {
+    var showWorkerFilters by rememberSaveable { mutableStateOf(true) }
+    var groupTab by rememberSaveable { mutableStateOf(OrderGroupTab.ALL) }
+
+    val activeCount = remember(orders) { orders.count { it.stageEnum != OrderStage.SELESAI } }
+    val doneCount = remember(orders) { orders.count { it.stageEnum == OrderStage.SELESAI } }
+
+    val filteredOrders = remember(orders, searchQuery, selectedStage, selectedWorkerId, groupTab) {
         orders.filter { order ->
+            val matchesGroup = when (groupTab) {
+                OrderGroupTab.ALL -> true
+                OrderGroupTab.IN_PROGRESS -> order.stageEnum != OrderStage.SELESAI
+                OrderGroupTab.DONE -> order.stageEnum == OrderStage.SELESAI
+            }
             val matchesStage = selectedStage == null || order.stageEnum == selectedStage
             val matchesWorker = selectedWorkerId == null || order.involvesWorker(selectedWorkerId)
             val q = searchQuery.trim()
@@ -90,7 +116,7 @@ fun OrdersScreen(
                 order.effectiveLeadName.contains(q, ignoreCase = true) ||
                 order.teamWorkerNames.contains(q, ignoreCase = true) ||
                 order.assigneeName.contains(q, ignoreCase = true)
-            matchesStage && matchesWorker && matchesQuery
+            matchesGroup && matchesStage && matchesWorker && matchesQuery
         }
     }
 
@@ -99,10 +125,11 @@ fun OrdersScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onCreateOrderClick,
-                containerColor = GateEmerald,
-                contentColor = GateCharcoal,
+                containerColor = if (colors.isOledDark) GateEmerald else GateForestMid,
+                contentColor = if (colors.isOledDark) GateCharcoal else GateWhite,
+                shape = RoundedCornerShape(99.dp),
                 icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("Order Baru") },
+                text = { Text("Order Baru", fontWeight = FontWeight.Bold) },
                 modifier = Modifier.testTag("fab_add_order")
             )
         }
@@ -111,32 +138,121 @@ fun OrdersScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.background)
-                .statusBarsPadding()
-                .padding(innerPadding)
+                .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
-            Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-                GateScreenHeader(
-                    title = "Daftar Pekerjaan",
-                    subtitle = "Pantau pemegang proyek, tim pekerja, ukuran pintu, dan progres order",
-                    badgeText = "${orders.size} Order"
-                )
-                Spacer(Modifier.height(14.dp))
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchChange,
-                    placeholder = { Text("Cari pelanggan, alamat, kode, atau pegawai...") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = colors.surface,
-                        unfocusedContainerColor = colors.surface
-                    ),
-                    modifier = Modifier.fillMaxWidth().testTag("orders_search_input")
-                )
+            GateEmeraldTopHeader(
+                title = "Order",
+                subtitle = "Pantau pemegang proyek, tim, ukuran & progres",
+                badgeText = "${orders.size} Order",
+                actions = {
+                    IconButton(onClick = { showWorkerFilters = !showWorkerFilters }) {
+                        Icon(
+                            imageVector = Icons.Rounded.FilterList,
+                            contentDescription = "Tampilkan filter pegawai",
+                            tint = if (showWorkerFilters) GateEmerald else GateWhite
+                        )
+                    }
+                    IconButton(onClick = onCreateOrderClick) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Order Baru",
+                            tint = GateWhite
+                        )
+                    }
+                },
+                bottomContent = {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = onSearchChange,
+                        placeholder = {
+                            Text(
+                                "Cari pelanggan, alamat, kode, pegawai...",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = colors.accentGreen
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = colors.surface,
+                            unfocusedContainerColor = colors.surface,
+                            focusedBorderColor = GateEmerald,
+                            unfocusedBorderColor = Color.Transparent
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("orders_search_input")
+                    )
+                }
+            )
 
-                if (workers.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
+            // Capsule Group Tabs (Semua / Proses / Selesai) matching Reference Screen 2
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GatePillTab(
+                        label = "Semua (${orders.size})",
+                        selected = groupTab == OrderGroupTab.ALL && selectedStage == null,
+                        onClick = {
+                            groupTab = OrderGroupTab.ALL
+                            onStageSelect(null)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    GatePillTab(
+                        label = "Proses ($activeCount)",
+                        selected = groupTab == OrderGroupTab.IN_PROGRESS && selectedStage == null,
+                        onClick = {
+                            groupTab = OrderGroupTab.IN_PROGRESS
+                            onStageSelect(null)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    GatePillTab(
+                        label = "Selesai ($doneCount)",
+                        selected = groupTab == OrderGroupTab.DONE && selectedStage == null,
+                        onClick = {
+                            groupTab = OrderGroupTab.DONE
+                            onStageSelect(null)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Granular Stage Filter Chips
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OrderStage.entries.forEach { stage ->
+                        val count = orders.count { it.stageEnum == stage }
+                        FilterChip(
+                            selected = selectedStage == stage,
+                            onClick = {
+                                val next = if (selectedStage == stage) null else stage
+                                if (next != null) groupTab = OrderGroupTab.ALL
+                                onStageSelect(next)
+                            },
+                            label = { Text("${stage.shortLabel} ($count)") }
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = showWorkerFilters && workers.isNotEmpty()) {
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -165,28 +281,6 @@ fun OrdersScreen(
                         }
                     }
                 }
-
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = selectedStage == null,
-                        onClick = { onStageSelect(null) },
-                        label = { Text("Semua Tahap (${orders.size})") }
-                    )
-                    OrderStage.entries.forEach { stage ->
-                        val count = orders.count { it.stageEnum == stage }
-                        FilterChip(
-                            selected = selectedStage == stage,
-                            onClick = {
-                                onStageSelect(if (selectedStage == stage) null else stage)
-                            },
-                            label = { Text("${stage.shortLabel} ($count)") }
-                        )
-                    }
-                }
             }
 
             if (filteredOrders.isEmpty()) {
@@ -204,7 +298,7 @@ fun OrdersScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 92.dp),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 92.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(filteredOrders, key = { it.id }) { order ->
@@ -267,7 +361,7 @@ private fun WorkOrderCard(
                 StageBadge(stage = order.stageEnum)
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = "Tahap ${order.stageEnum.stepIndex + 1}/5 • ${order.stageEnum.label}",
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
@@ -348,7 +442,9 @@ private fun WorkOrderCard(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(waUrl)))
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(waUrl)))
+                                }
                             }
                     ) {
                         Row(
@@ -469,6 +565,18 @@ private fun WorkOrderCard(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onClick,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, colors.emeraldBorder),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accentGreen),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Lihat Detail", style = MaterialTheme.typography.labelLarge)
             }
         }
     }

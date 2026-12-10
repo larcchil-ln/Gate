@@ -100,9 +100,13 @@ import com.example.model.ReportPeriod
 import com.example.ui.components.Base64PhotoThumbnail
 import com.example.ui.components.FullScreenPhotoDialog
 import com.example.ui.components.GateCard
+import com.example.ui.components.GateEmeraldGradientCard
+import com.example.ui.components.GateEmeraldTopHeader
+import com.example.ui.components.GatePillTab
 import com.example.ui.components.StageBadge
 import com.example.ui.theme.GateCharcoal
 import com.example.ui.theme.GateEmerald
+import com.example.ui.theme.GateForestMid
 import com.example.ui.theme.GateThemeColors
 import com.example.ui.theme.GateWhite
 import com.example.ui.theme.PlusJakartaSansFamily
@@ -282,35 +286,30 @@ fun FinanceScreen(
 
     Scaffold(
         containerColor = colors.background,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.surface,
-                    titleContentColor = colors.textPrimary
-                ),
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Keuangan GATE",
-                            style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1
-                        )
-                        Surface(
-                            color = colors.emeraldSoft,
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = "Admin",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = colors.accentGreen,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                },
+        floatingActionButton = {
+            if (selectedTab == 0 || selectedTab == 1) {
+                ExtendedFloatingActionButton(
+                    onClick = { openNewTx(FinanceType.PEMASUKAN, null) },
+                    containerColor = if (colors.isOledDark) GateEmerald else GateForestMid,
+                    contentColor = if (colors.isOledDark) GateCharcoal else GateWhite,
+                    shape = RoundedCornerShape(99.dp),
+                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                    text = { Text("Catat Transaksi", fontWeight = FontWeight.Bold) },
+                    modifier = Modifier.testTag("fab_add_finance")
+                )
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background)
+                .padding(bottom = innerPadding.calculateBottomPadding())
+        ) {
+            GateEmeraldTopHeader(
+                title = "Keuangan",
+                subtitle = "Arus kas, laba rugi, proyek & laporan",
+                badgeText = "Admin",
                 actions = {
                     IconButton(
                         onClick = { showBackupDialog = true },
@@ -319,7 +318,7 @@ fun FinanceScreen(
                         Icon(
                             Icons.Rounded.Backup,
                             contentDescription = "Backup & Pulihkan Data",
-                            tint = colors.accentGreen
+                            tint = GateEmerald
                         )
                     }
                     IconButton(
@@ -329,7 +328,7 @@ fun FinanceScreen(
                         Icon(
                             Icons.Rounded.Key,
                             contentDescription = "Ubah PIN Admin",
-                            tint = colors.textSecondary
+                            tint = GateWhite
                         )
                     }
                     IconButton(
@@ -342,57 +341,25 @@ fun FinanceScreen(
                         Icon(
                             Icons.Rounded.Lock,
                             contentDescription = "Kunci Akses Keuangan",
-                            tint = colors.textSecondary
+                            tint = GateWhite
                         )
                     }
                 }
             )
-        },
-        floatingActionButton = {
-            if (selectedTab == 0 || selectedTab == 1) {
-                ExtendedFloatingActionButton(
-                    onClick = { openNewTx(FinanceType.PEMASUKAN, null) },
-                    containerColor = GateEmerald,
-                    contentColor = GateCharcoal,
-                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                    text = { Text("Catat Transaksi") },
-                    modifier = Modifier.testTag("fab_add_finance")
-                )
-            }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(colors.background)
-                .padding(innerPadding)
-        ) {
+
             val subTabs = listOf("Ringkasan", "Transaksi", "Per Proyek", "Laporan")
-            SecondaryTabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = colors.surface,
-                contentColor = colors.accentGreen,
-                indicator = {
-                    TabRowDefaults.SecondaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(selectedTab),
-                        color = GateEmerald
-                    )
-                }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 subTabs.forEachIndexed { idx, title ->
-                    Tab(
+                    GatePillTab(
+                        label = title,
                         selected = selectedTab == idx,
                         onClick = { selectedTab = idx },
-                        selectedContentColor = colors.accentGreen,
-                        unselectedContentColor = colors.textSecondary,
-                        text = {
-                            Text(
-                                text = title,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                fontWeight = if (selectedTab == idx) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
                         modifier = Modifier.testTag("finance_tab_$idx")
                     )
                 }
@@ -699,11 +666,7 @@ private fun FinanceOverviewTab(
     ) {
         // Hero Balance & Profit Card
         item {
-            GateCard(
-                containerColor = colors.heroCardBg,
-                borderColor = colors.heroCardBorder,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            GateEmeraldGradientCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -713,17 +676,17 @@ private fun FinanceOverviewTab(
                         Text(
                             text = "UANG KAS SAAT INI",
                             style = MaterialTheme.typography.labelSmall,
-                            color = GateWhite.copy(alpha = 0.72f)
+                            color = GateWhite.copy(alpha = 0.85f)
                         )
                         Surface(
-                            color = GateWhite.copy(alpha = 0.1f),
-                            shape = RoundedCornerShape(8.dp)
+                            color = GateWhite.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(99.dp)
                         ) {
                             Text(
                                 text = "${data.financeTransactions.size} transaksi",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = GateWhite.copy(alpha = 0.85f),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                color = GateWhite,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -735,10 +698,10 @@ private fun FinanceOverviewTab(
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = if (data.cashBalance >= 0L) colors.emerald else colors.danger
+                        color = GateWhite
                     )
                     Spacer(Modifier.height(14.dp))
-                    HorizontalDivider(color = GateWhite.copy(alpha = 0.12f))
+                    HorizontalDivider(color = GateWhite.copy(alpha = 0.16f))
                     Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -749,7 +712,7 @@ private fun FinanceOverviewTab(
                             Text(
                                 text = if (data.netProfit >= 0L) "Laba Bersih (Untung)" else "Selisih (Rugi)",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = GateWhite.copy(alpha = 0.7f)
+                                color = GateWhite.copy(alpha = 0.78f)
                             )
                             Text(
                                 text = FormatUtils.formatRupiah(data.netProfit),
@@ -758,14 +721,14 @@ private fun FinanceOverviewTab(
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = if (data.netProfit >= 0L) colors.emerald else colors.danger
+                                color = if (data.netProfit >= 0L) GateEmerald else colors.danger
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
                                 text = "Total Proyek",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = GateWhite.copy(alpha = 0.7f)
+                                color = GateWhite.copy(alpha = 0.78f)
                             )
                             Text(
                                 text = "${data.workOrders.size} order",
@@ -1398,16 +1361,12 @@ private fun FinanceProjectBreakdownTab(
             val totalProjIncome = summaries.sumOf { it.customerPayments }
             val totalProjCost = summaries.sumOf { it.totalCosts }
             val totalProjProfit = summaries.sumOf { it.profit }
-            GateCard(
-                containerColor = colors.heroCardBg,
-                borderColor = colors.heroCardBorder,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            GateEmeraldGradientCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "REKAP KEUANGAN PER PROYEK (${summaries.size})",
                         style = MaterialTheme.typography.labelSmall,
-                        color = GateWhite.copy(alpha = 0.7f)
+                        color = GateWhite.copy(alpha = 0.84f)
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -1417,13 +1376,13 @@ private fun FinanceProjectBreakdownTab(
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = if (totalProjProfit >= 0L) colors.emerald else colors.danger
+                        color = GateWhite
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = "Masuk ${FormatUtils.formatRupiah(totalProjIncome)} • Biaya ${FormatUtils.formatRupiah(totalProjCost)}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = GateWhite.copy(alpha = 0.8f)
+                        color = GateWhite.copy(alpha = 0.88f)
                     )
                 }
             }
@@ -1589,14 +1548,16 @@ private fun FinanceReportsTab(
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         ReportPeriod.entries.forEach { p ->
-                            FilterChip(
+                            GatePillTab(
+                                label = p.label,
                                 selected = period == p,
-                                onClick = { onSelectPeriod(p) },
-                                label = { Text(p.label) }
+                                onClick = { onSelectPeriod(p) }
                             )
                         }
                     }
@@ -1736,8 +1697,8 @@ private fun FinanceReportsTab(
                         Button(
                             onClick = onExportPdf,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = GateEmerald,
-                                contentColor = GateCharcoal
+                                containerColor = if (colors.isOledDark) GateEmerald else GateForestMid,
+                                contentColor = if (colors.isOledDark) GateCharcoal else GateWhite
                             ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f).testTag("export_pdf_button")
@@ -1748,6 +1709,8 @@ private fun FinanceReportsTab(
                         }
                         OutlinedButton(
                             onClick = onExportExcel,
+                            border = BorderStroke(1.dp, colors.emeraldBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accentGreen),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f).testTag("export_excel_button")
                         ) {
