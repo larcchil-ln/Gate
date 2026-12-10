@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,8 +25,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -44,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,19 +55,13 @@ import com.example.model.Worker
 import com.example.model.WorkerPayrollSummary
 import com.example.ui.components.EmptyWorkshopState
 import com.example.ui.components.GateCard
-import com.example.ui.theme.GateBackground
+import com.example.ui.components.GateScreenHeader
 import com.example.ui.theme.GateCharcoal
-import com.example.ui.theme.GateDanger
-import com.example.ui.theme.GateDangerSoft
-import com.example.ui.theme.GateDangerText
-import com.example.ui.theme.GateDarkGreen
 import com.example.ui.theme.GateEmerald
-import com.example.ui.theme.GateEmeraldSoft
-import com.example.ui.theme.GateTextPrimary
-import com.example.ui.theme.GateTextSecondary
+import com.example.ui.theme.GateThemeColors
 import com.example.ui.theme.GateWarning
 import com.example.ui.theme.GateWhite
-import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.FormatUtils
 
 @Composable
@@ -84,6 +78,7 @@ fun PayrollScreen(
     onSettleEntry: (String) -> Unit,
     onDeleteEntry: (String) -> Unit
 ) {
+    val colors = GateThemeColors.current
     var showAddWorkerDialog by remember { mutableStateOf(false) }
     var editingWorker by remember { mutableStateOf<Worker?>(null) }
     var showAddPayrollDialog by remember { mutableStateOf(false) }
@@ -99,7 +94,7 @@ fun PayrollScreen(
     val totalNetPayable = summaries.sumOf { it.netTakeHome }
 
     Scaffold(
-        containerColor = GateBackground,
+        containerColor = colors.background,
         floatingActionButton = {
             if (workers.isNotEmpty()) {
                 ExtendedFloatingActionButton(
@@ -124,40 +119,56 @@ fun PayrollScreen(
                 onAction = { showAddWorkerDialog = true },
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(GateBackground)
+                    .background(colors.background)
+                    .statusBarsPadding()
                     .padding(innerPadding)
             )
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(GateBackground)
+                    .background(colors.background)
+                    .statusBarsPadding()
                     .padding(innerPadding),
                 contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 92.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Sleek Charcoal Summary Banner
                 item {
-                    Card(
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = GateCharcoal),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    GateScreenHeader(
+                        title = "Upah & Kasbon",
+                        subtitle = "Rekap gaji harian, borongan, dan potongan pinjaman pegawai",
+                        badgeText = "${workers.size} Pegawai"
+                    )
+                }
+
+                // Sleek Hero Summary Banner
+                item {
+                    GateCard(
+                        containerColor = colors.heroCardBg,
+                        borderColor = colors.heroCardBorder,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
                             Text(
-                                text = "REKAP UPAH BERJALAN",
+                                text = "TOTAL GAJI BERSIH SIAP BAYAR",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = GateWhite.copy(alpha = 0.7f)
+                                color = GateWhite.copy(alpha = 0.72f)
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = FormatUtils.formatRupiah(totalNetPayable),
                                 style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontFamily = JetBrainsMonoFamily,
-                                    fontWeight = FontWeight.Bold
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
                                 ),
                                 color = GateEmerald
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Dihitung otomatis: upah kotor dikurangi kasbon aktif",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = GateWhite.copy(alpha = 0.65f)
                             )
                             Spacer(Modifier.height(14.dp))
                             Row(
@@ -172,7 +183,10 @@ fun PayrollScreen(
                                     )
                                     Text(
                                         text = FormatUtils.formatRupiah(totalEarned),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontFeatureSettings = "tnum"
+                                        ),
                                         color = GateWhite
                                     )
                                 }
@@ -184,7 +198,10 @@ fun PayrollScreen(
                                     )
                                     Text(
                                         text = FormatUtils.formatRupiah(totalActiveKasbon),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontFeatureSettings = "tnum"
+                                        ),
                                         color = GateWarning
                                     )
                                 }
@@ -215,8 +232,8 @@ fun PayrollScreen(
                             },
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = GateEmeraldSoft,
-                                contentColor = GateDarkGreen
+                                containerColor = colors.emeraldSoft,
+                                contentColor = colors.accentGreen
                             ),
                             modifier = Modifier.weight(1f).testTag("quick_kasbon_button")
                         ) {
@@ -232,7 +249,7 @@ fun PayrollScreen(
                     Text(
                         text = "Rekap Per Pegawai (${summaries.size})",
                         style = MaterialTheme.typography.titleLarge,
-                        color = GateTextPrimary
+                        color = colors.textPrimary
                     )
                 }
 
@@ -254,7 +271,7 @@ fun PayrollScreen(
                     Text(
                         text = "Riwayat Upah & Kasbon",
                         style = MaterialTheme.typography.titleLarge,
-                        color = GateTextPrimary
+                        color = colors.textPrimary
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(
@@ -284,7 +301,7 @@ fun PayrollScreen(
                             Text(
                                 text = "Belum ada transaksi upah atau kasbon untuk pilihan ini.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = GateTextSecondary,
+                                color = colors.textSecondary,
                                 modifier = Modifier.padding(16.dp)
                             )
                         }
@@ -346,11 +363,12 @@ private fun WorkerSummaryCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val colors = GateThemeColors.current
     val worker = summary.worker
     GateCard(
         onClick = onSelect,
-        containerColor = if (isSelected) GateEmeraldSoft.copy(alpha = 0.55f) else GateWhite,
-        borderColor = if (isSelected) GateEmerald else MaterialTheme.colorScheme.outline,
+        containerColor = if (isSelected) colors.emeraldSoft.copy(alpha = 0.7f) else colors.surface,
+        borderColor = if (isSelected) colors.emerald else colors.outline,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -360,51 +378,67 @@ private fun WorkerSummaryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(worker.name, style = MaterialTheme.typography.titleMedium, color = GateTextPrimary)
+                    Text(worker.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                     Text(
                         text = "${worker.roleEnum.label} • ${worker.paySchemeEnum.label} (${FormatUtils.formatRupiah(worker.baseRate)})",
                         style = MaterialTheme.typography.bodySmall,
-                        color = GateTextSecondary,
+                        color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 Row {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Edit ${worker.name}", tint = GateTextSecondary, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Rounded.Edit, contentDescription = "Edit ${worker.name}", tint = colors.textSecondary, modifier = Modifier.size(19.dp))
                     }
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Hapus ${worker.name}", tint = GateTextSecondary, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Rounded.Delete, contentDescription = "Hapus ${worker.name}", tint = colors.textSecondary, modifier = Modifier.size(19.dp))
                     }
                 }
             }
             Spacer(Modifier.height(12.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.surfaceVariant)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text("Upah", style = MaterialTheme.typography.bodySmall, color = GateTextSecondary)
+                    Text("Total Upah", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Text(
                         FormatUtils.formatRupiah(summary.totalEarned),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.SemiBold),
-                        color = GateTextPrimary
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = colors.textPrimary
                     )
                 }
                 Column {
-                    Text("Kasbon", style = MaterialTheme.typography.bodySmall, color = GateTextSecondary)
+                    Text("Sisa Kasbon", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Text(
                         FormatUtils.formatRupiah(summary.activeKasbonBalance),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.SemiBold),
-                        color = if (summary.activeKasbonBalance > 0) GateDanger else GateTextPrimary
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = if (summary.activeKasbonBalance > 0) colors.danger else colors.textPrimary
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("Sisa Bersih", style = MaterialTheme.typography.bodySmall, color = GateTextSecondary)
+                    Text("Gaji Bersih", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Text(
                         FormatUtils.formatRupiah(summary.netTakeHome),
-                        style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold),
-                        color = GateDarkGreen
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = colors.accentGreen
                     )
                 }
             }
@@ -418,11 +452,12 @@ private fun PayrollEntryCard(
     onSettle: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val colors = GateThemeColors.current
     val isKasbon = entry.typeEnum == PayrollEntryType.KASBON
     val amountColor = when {
-        entry.settled -> GateTextSecondary
-        isKasbon -> GateDanger
-        else -> GateDarkGreen
+        entry.settled -> colors.textSecondary
+        isKasbon -> colors.danger
+        else -> colors.accentGreen
     }
 
     GateCard(modifier = Modifier.fillMaxWidth()) {
@@ -434,13 +469,13 @@ private fun PayrollEntryCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
-                        color = if (isKasbon) GateDangerSoft else GateEmeraldSoft,
+                        color = if (isKasbon) colors.dangerSoft else colors.emeraldSoft,
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = entry.typeEnum.label,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (isKasbon) GateDangerText else GateDarkGreen,
+                            color = if (isKasbon) colors.dangerText else colors.accentGreen,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -448,7 +483,7 @@ private fun PayrollEntryCard(
                     Text(
                         text = entry.workerName,
                         style = MaterialTheme.typography.titleSmall,
-                        color = GateTextPrimary,
+                        color = colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -456,8 +491,9 @@ private fun PayrollEntryCard(
                 Text(
                     text = (if (isKasbon) "-" else "+") + FormatUtils.formatRupiah(entry.amount),
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = JetBrainsMonoFamily,
-                        fontWeight = FontWeight.Bold
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
                     ),
                     color = amountColor
                 )
@@ -471,14 +507,14 @@ private fun PayrollEntryCard(
                     entry.orderRefTitle.takeIf { it.isNotBlank() }
                 ).joinToString(" • "),
                 style = MaterialTheme.typography.bodySmall,
-                color = GateTextSecondary
+                color = colors.textSecondary
             )
             if (entry.note.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = entry.note,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GateTextPrimary
+                    color = colors.textPrimary
                 )
             }
 
@@ -493,26 +529,26 @@ private fun PayrollEntryCard(
                         Icon(
                             Icons.Rounded.CheckCircle,
                             contentDescription = "Lunas",
-                            tint = GateDarkGreen,
+                            tint = colors.accentGreen,
                             modifier = Modifier.size(17.dp)
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = "Lunas / Sudah Dibayar",
                             style = MaterialTheme.typography.labelMedium,
-                            color = GateDarkGreen
+                            color = colors.accentGreen
                         )
                     }
                 } else {
                     TextButton(onClick = onSettle, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = GateDarkGreen, modifier = Modifier.size(17.dp))
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = colors.accentGreen, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Tandai Lunas", color = GateDarkGreen)
+                        Text("Tandai Lunas", color = colors.accentGreen)
                     }
                 }
 
                 IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "Hapus transaksi", tint = GateTextSecondary, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Rounded.Delete, contentDescription = "Hapus transaksi", tint = colors.textSecondary, modifier = Modifier.size(19.dp))
                 }
             }
         }

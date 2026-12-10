@@ -52,7 +52,7 @@ import com.example.model.WorkOrder
 import com.example.model.Worker
 import com.example.model.WorkerRole
 import com.example.ui.components.Base64PhotoThumbnail
-import com.example.ui.theme.GateDarkGreen
+import com.example.ui.theme.GateThemeColors
 import com.example.util.FormatUtils
 import com.example.util.PhotoEncodingHelper
 import kotlinx.coroutines.launch
@@ -873,7 +873,7 @@ fun AddPayrollEntryDialog(
                     Text(
                         text = "Total: ${FormatUtils.formatRupiah(calculatedAmount)}",
                         style = MaterialTheme.typography.titleSmall,
-                        color = GateDarkGreen
+                        color = GateThemeColors.current.accentGreen
                     )
                 } else {
                     OutlinedTextField(

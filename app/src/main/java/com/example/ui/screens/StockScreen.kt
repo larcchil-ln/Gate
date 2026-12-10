@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -53,17 +54,11 @@ import com.example.model.MaterialCategory
 import com.example.model.MaterialItem
 import com.example.ui.components.EmptyWorkshopState
 import com.example.ui.components.GateCard
-import com.example.ui.theme.GateBackground
+import com.example.ui.components.GateScreenHeader
 import com.example.ui.theme.GateCharcoal
-import com.example.ui.theme.GateDanger
-import com.example.ui.theme.GateDangerSoft
-import com.example.ui.theme.GateDangerText
-import com.example.ui.theme.GateDarkGreen
 import com.example.ui.theme.GateEmerald
-import com.example.ui.theme.GateSurfaceVariant
-import com.example.ui.theme.GateTextPrimary
-import com.example.ui.theme.GateTextSecondary
-import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.GateThemeColors
+import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.FormatUtils
 
 @Composable
@@ -75,6 +70,7 @@ fun StockScreen(
     onSaveMaterial: (MaterialItem) -> Unit,
     onDeleteMaterial: (String) -> Unit
 ) {
+    val colors = GateThemeColors.current
     var editingMaterial by remember { mutableStateOf<MaterialItem?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
 
@@ -85,7 +81,7 @@ fun StockScreen(
     }
 
     Scaffold(
-        containerColor = GateBackground,
+        containerColor = colors.background,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showCreateDialog = true },
@@ -100,13 +96,20 @@ fun StockScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(GateBackground)
+                .background(colors.background)
+                .statusBarsPadding()
                 .padding(innerPadding)
         ) {
+            GateScreenHeader(
+                title = "Stok Bahan Bengkel",
+                subtitle = "Atur sisa besi hollow, rel, roda, dan cat dengan pengingat otomatis",
+                badgeText = "${materials.size} Jenis",
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 6.dp)
+            )
             AnimatedVisibility(visible = lowStockItems.isNotEmpty()) {
                 GateCard(
-                    containerColor = GateDangerSoft,
-                    borderColor = GateDanger.copy(alpha = 0.28f),
+                    containerColor = colors.dangerSoft,
+                    borderColor = colors.danger.copy(alpha = 0.35f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 12.dp)
@@ -120,13 +123,13 @@ fun StockScreen(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(GateDanger.copy(alpha = 0.14f)),
+                                .background(colors.danger.copy(alpha = 0.16f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 Icons.Rounded.WarningAmber,
                                 contentDescription = "Peringatan stok menipis",
-                                tint = GateDanger,
+                                tint = colors.danger,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -135,12 +138,12 @@ fun StockScreen(
                             Text(
                                 text = "Peringatan: ${lowStockItems.size} Bahan Menipis",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = GateDangerText
+                                color = colors.dangerText
                             )
                             Text(
                                 text = lowStockItems.joinToString(" • ") { it.name },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = GateDangerText.copy(alpha = 0.85f),
+                                color = colors.dangerText.copy(alpha = 0.85f),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -234,14 +237,15 @@ private fun MaterialStockCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val colors = GateThemeColors.current
     val isLow = item.lowStock
-    val statusColor = if (isLow) GateDanger else GateDarkGreen
-    val indicatorColor = if (isLow) GateDanger else GateEmerald
+    val statusColor = if (isLow) colors.danger else colors.accentGreen
+    val indicatorColor = if (isLow) colors.danger else colors.emerald
     val targetFull = (item.minThreshold * 2.0).coerceAtLeast(10.0)
     val progress = (item.quantity / targetFull).toFloat().coerceIn(0f, 1f)
 
     GateCard(
-        borderColor = if (isLow) GateDanger.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline,
+        borderColor = if (isLow) colors.danger.copy(alpha = 0.45f) else colors.outline,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -253,53 +257,51 @@ private fun MaterialStockCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            color = GateBackground,
+                            color = colors.surfaceVariant,
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
                                 text = item.categoryEnum.label,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = GateTextSecondary,
+                                color = colors.textSecondary,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
-                        if (isLow) {
-                            Spacer(Modifier.width(6.dp))
-                            Surface(
-                                color = GateDangerSoft,
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "MENIPIS",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = GateDangerText,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
+                        Spacer(Modifier.width(6.dp))
+                        Surface(
+                            color = if (isLow) colors.dangerSoft else colors.emeraldSoft,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = if (isLow) "SEGERA BELI" else "AMAN",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (isLow) colors.dangerText else colors.accentGreen,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = item.name,
                         style = MaterialTheme.typography.titleMedium,
-                        color = GateTextPrimary
+                        color = colors.textPrimary
                     )
                     if (item.storageLocation.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = "Lokasi: ${item.storageLocation}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = GateTextSecondary
+                            color = colors.textSecondary
                         )
                     }
                 }
 
                 Row {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Edit ${item.name}", tint = GateTextSecondary, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Rounded.Edit, contentDescription = "Edit ${item.name}", tint = colors.textSecondary, modifier = Modifier.size(19.dp))
                     }
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Hapus ${item.name}", tint = GateTextSecondary, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Rounded.Delete, contentDescription = "Hapus ${item.name}", tint = colors.textSecondary, modifier = Modifier.size(19.dp))
                     }
                 }
             }
@@ -314,15 +316,16 @@ private fun MaterialStockCard(
                 Text(
                     text = "${FormatUtils.formatQuantity(item.quantity)} ${item.unit}",
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = JetBrainsMonoFamily,
-                        fontWeight = FontWeight.Bold
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
                     ),
                     color = statusColor
                 )
                 Text(
-                    text = "Min: ${FormatUtils.formatQuantity(item.minThreshold)} ${item.unit}",
+                    text = "Batas min: ${FormatUtils.formatQuantity(item.minThreshold)} ${item.unit}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = GateTextSecondary
+                    color = colors.textSecondary
                 )
             }
 
@@ -330,7 +333,7 @@ private fun MaterialStockCard(
             LinearProgressIndicator(
                 progress = { progress },
                 color = indicatorColor,
-                trackColor = GateSurfaceVariant,
+                trackColor = colors.surfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(7.dp)
@@ -347,8 +350,8 @@ private fun MaterialStockCard(
                     onClick = onMinusOne,
                     enabled = item.quantity > 0.0,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = GateBackground,
-                        contentColor = GateTextPrimary
+                        containerColor = colors.surfaceVariant,
+                        contentColor = colors.textPrimary
                     ),
                     modifier = Modifier.size(48.dp)
                 ) {
@@ -367,7 +370,7 @@ private fun MaterialStockCard(
                 }
                 Spacer(Modifier.width(8.dp))
                 TextButton(onClick = onPlusFive) {
-                    Text("+5 ${item.unit}", color = GateDarkGreen)
+                    Text("+5 ${item.unit}", color = colors.accentGreen)
                 }
             }
         }

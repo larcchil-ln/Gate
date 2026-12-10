@@ -1,8 +1,10 @@
 package com.example
 
 import android.app.Application
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
@@ -50,11 +52,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -79,13 +86,10 @@ import com.example.ui.screens.OrderDetailScreen
 import com.example.ui.screens.OrdersScreen
 import com.example.ui.screens.PayrollScreen
 import com.example.ui.screens.StockScreen
-import com.example.ui.theme.GateBackground
-import com.example.ui.theme.GateDanger
-import com.example.ui.theme.GateDarkGreen
-import com.example.ui.theme.GateEmeraldSoft
-import com.example.ui.theme.GateTextSecondary
 import com.example.ui.theme.GateTheme
+import com.example.ui.theme.GateThemeColors
 import com.example.ui.theme.GateWhite
+import com.example.util.ThemePreferenceManager
 import com.example.viewmodel.GateViewModel
 
 const val ROUTE_HOME = "home"
@@ -113,10 +117,21 @@ private val topLevelDestinations = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val themePrefs = ThemePreferenceManager(this)
         setContent {
-            GateTheme {
-                var showSplash by rememberSaveable { mutableStateOf(true) }
+            var isOledDark by rememberSaveable { mutableStateOf(themePrefs.isOledDarkEnabled()) }
+            var showSplash by rememberSaveable { mutableStateOf(true) }
+
+            LaunchedEffect(isOledDark) {
+                val barStyle = if (isOledDark) {
+                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
+
+            GateTheme(isOledDark = isOledDark) {
                 Crossfade(
                     targetState = showSplash,
                     animationSpec = tween(durationMillis = 280),
@@ -125,7 +140,13 @@ class MainActivity : ComponentActivity() {
                     if (splashing) {
                         GateSplashScreen(onFinished = { showSplash = false })
                     } else {
-                        GateOfflineShell()
+                        GateOfflineShell(
+                            isOledDark = isOledDark,
+                            onToggleTheme = { dark ->
+                                isOledDark = dark
+                                themePrefs.setOledDarkEnabled(dark)
+                            }
+                        )
                     }
                 }
             }
@@ -134,7 +155,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun GateOfflineShell() {
+fun GateOfflineShell(
+    isOledDark: Boolean,
+    onToggleTheme: (Boolean) -> Unit
+) {
     val viewModel: GateViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
@@ -183,13 +207,15 @@ fun GateOfflineShell() {
         }
     }
 
+    val colors = GateThemeColors.current
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 700.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
             if (useNavRail && isTopLevelRoute) {
                 NavigationRail(
-                    containerColor = GateWhite,
+                    containerColor = colors.surface,
                     modifier = Modifier.fillMaxHeight()
                 ) {
                     Spacer(Modifier.height(12.dp))
@@ -199,11 +225,11 @@ fun GateOfflineShell() {
                             selected = selected,
                             onClick = { navigateTopLevel(dest.route) },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = GateDarkGreen,
-                                selectedTextColor = GateDarkGreen,
-                                indicatorColor = GateEmeraldSoft,
-                                unselectedIconColor = GateTextSecondary,
-                                unselectedTextColor = GateTextSecondary
+                                selectedIconColor = colors.accentGreen,
+                                selectedTextColor = colors.accentGreen,
+                                indicatorColor = colors.emeraldSoft,
+                                unselectedIconColor = colors.textSecondary,
+                                unselectedTextColor = colors.textSecondary
                             ),
                             icon = {
                                 NavIconWithBadge(
@@ -212,7 +238,16 @@ fun GateOfflineShell() {
                                     lowStockCount = lowStockCount
                                 )
                             },
-                            label = { Text(dest.label) },
+                            label = {
+                                Text(
+                                    text = dest.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             modifier = Modifier.testTag("nav_${dest.route}")
                         )
                     }
@@ -221,37 +256,52 @@ fun GateOfflineShell() {
 
             Scaffold(
                 modifier = Modifier.weight(1f),
-                containerColor = GateBackground,
+                containerColor = colors.background,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
                     if (!useNavRail && isTopLevelRoute) {
-                        NavigationBar(
-                            containerColor = GateWhite,
-                            tonalElevation = 0.dp
-                        ) {
-                            topLevelDestinations.forEach { dest ->
-                                val selected = currentRoute == dest.route
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navigateTopLevel(dest.route) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = GateDarkGreen,
-                                        selectedTextColor = GateDarkGreen,
-                                        indicatorColor = GateEmeraldSoft,
-                                        unselectedIconColor = GateTextSecondary,
-                                        unselectedTextColor = GateTextSecondary
-                                    ),
-                                    icon = {
-                                        NavIconWithBadge(
-                                            dest = dest,
-                                            selected = selected,
-                                            lowStockCount = lowStockCount
-                                        )
-                                    },
-                                    label = { Text(dest.label) },
-                                    modifier = Modifier.testTag("nav_${dest.route}")
-                                )
+                        Column {
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = colors.outline.copy(alpha = 0.75f)
+                            )
+                            NavigationBar(
+                                containerColor = colors.surface,
+                                tonalElevation = 0.dp
+                            ) {
+                                topLevelDestinations.forEach { dest ->
+                                    val selected = currentRoute == dest.route
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { navigateTopLevel(dest.route) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = colors.accentGreen,
+                                            selectedTextColor = colors.accentGreen,
+                                            indicatorColor = colors.emeraldSoft,
+                                            unselectedIconColor = colors.textSecondary,
+                                            unselectedTextColor = colors.textSecondary
+                                        ),
+                                        icon = {
+                                            NavIconWithBadge(
+                                                dest = dest,
+                                                selected = selected,
+                                                lowStockCount = lowStockCount
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = dest.label,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("nav_${dest.route}")
+                                    )
+                                }
                             }
                         }
                     }
@@ -274,6 +324,8 @@ fun GateOfflineShell() {
                             DashboardScreen(
                                 data = data,
                                 isMutating = isMutating,
+                                isOledDark = isOledDark,
+                                onToggleTheme = onToggleTheme,
                                 onOpenOrderDetail = { orderId ->
                                     navController.navigate("order_detail/$orderId")
                                 },
@@ -283,6 +335,7 @@ fun GateOfflineShell() {
                                 onNavigateToOrders = { navigateTopLevel(ROUTE_ORDERS) },
                                 onNavigateToStock = { navigateTopLevel(ROUTE_STOCK) },
                                 onNavigateToPayroll = { navigateTopLevel(ROUTE_PAYROLL) },
+                                onNavigateToFinance = { navigateTopLevel(ROUTE_FINANCE) },
                                 onCreateOrderClick = { showCreateOrderDialog = true },
                                 onSeedSampleData = { viewModel.seedStarterData() }
                             )
@@ -415,12 +468,13 @@ private fun NavIconWithBadge(
     selected: Boolean,
     lowStockCount: Int
 ) {
+    val colors = GateThemeColors.current
     val icon = if (selected) dest.selectedIcon else dest.unselectedIcon
     if (dest.route == ROUTE_STOCK && lowStockCount > 0) {
         BadgedBox(
             badge = {
                 Badge(
-                    containerColor = GateDanger,
+                    containerColor = colors.danger,
                     contentColor = GateWhite
                 ) {
                     Text(lowStockCount.toString())

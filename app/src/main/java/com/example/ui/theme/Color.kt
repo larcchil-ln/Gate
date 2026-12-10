@@ -2,9 +2,10 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// GATE Official Design Identity Palette
+// GATE Official Design Identity Palette (Light + True OLED Dark)
 val GateEmerald = Color(0xFF00C875)
 val GateDarkGreen = Color(0xFF008C52)
+val GateEmeraldBright = Color(0xFF00E084)
 val GateEmeraldSoft = Color(0xFFE6FAF0)
 val GateEmeraldBorder = Color(0xFFB8EBD2)
 
@@ -25,10 +26,15 @@ val GateDanger = Color(0xFFE34D59)
 val GateDangerSoft = Color(0xFFFCECEE)
 val GateDangerText = Color(0xFF9F1D28)
 
-// Restrained Semantic Stage Tokens (strictly derived from GATE palette)
-val StageSurveiColor = Color(0xFF54625C)
-val StagePotongColor = Color(0xFFB57800)
-val StageLasColor = GateWarning
-val StagePasangColor = GateDarkGreen
-val StageSelesaiColor = GateEmerald
-val AlertCrimson = GateDanger
+// True OLED Dark Tokens
+val GateOledBlack = Color(0xFF000000)
+val GateOledSurface = Color(0xFF0B0F0D)
+val GateOledSurfaceVariant = Color(0xFF131B17)
+val GateOledOutline = Color(0xFF1E2923)
+val GateOledTextPrimary = Color(0xFFF1F5F3)
+val GateOledTextSecondary = Color(0xFF93A39B)
+val GateOledEmeraldSoft = Color(0xFF0A2B1D)
+val GateOledEmeraldBorder = Color(0xFF145238)
+val GateOledWarningSoft = Color(0xFF2B2006)
+val GateOledDangerSoft = Color(0xFF2B0F14)
+val GateOledDangerText = Color(0xFFFF7D87)

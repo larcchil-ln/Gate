@@ -65,16 +65,10 @@ import com.example.model.PaymentMethod
 import com.example.model.WorkOrder
 import com.example.ui.components.Base64PhotoThumbnail
 import com.example.ui.theme.GateCharcoal
-import com.example.ui.theme.GateDanger
-import com.example.ui.theme.GateDarkGreen
 import com.example.ui.theme.GateEmerald
-import com.example.ui.theme.GateEmeraldSoft
-import com.example.ui.theme.GateTextPrimary
-import com.example.ui.theme.GateTextSecondary
-import com.example.ui.theme.GateWarningSoft
-import com.example.ui.theme.GateWarningText
+import com.example.ui.theme.GateThemeColors
 import com.example.ui.theme.GateWhite
-import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.AdminPinManager
 import com.example.util.FormatUtils
 import com.example.util.PhotoEncodingHelper
@@ -174,8 +168,9 @@ fun AddEditFinanceDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (initialTx?.linkedPayrollId?.isNotBlank() == true) {
+                    val colors = GateThemeColors.current
                     Surface(
-                        color = GateEmeraldSoft,
+                        color = colors.emeraldSoft,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -187,13 +182,13 @@ fun AddEditFinanceDialog(
                             Icon(
                                 Icons.Rounded.Info,
                                 contentDescription = null,
-                                tint = GateDarkGreen,
+                                tint = colors.accentGreen,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = "Transaksi ini terhubung otomatis dengan modul Upah & Kasbon.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = GateDarkGreen
+                                color = colors.accentGreen
                             )
                         }
                     }
@@ -231,6 +226,7 @@ fun AddEditFinanceDialog(
                     }
                 }
 
+                val colors = GateThemeColors.current
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { raw ->
@@ -245,9 +241,9 @@ fun AddEditFinanceDialog(
                         {
                             Text(
                                 text = FormatUtils.formatRupiah(parsedAmount),
-                                fontFamily = JetBrainsMonoFamily,
+                                fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                color = GateDarkGreen
+                                color = colors.accentGreen
                             )
                         }
                     } else null,
@@ -480,13 +476,14 @@ fun DeleteFinanceConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
+    val colors = GateThemeColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
                 Icons.Rounded.WarningAmber,
                 contentDescription = null,
-                tint = GateDanger
+                tint = colors.danger
             )
         },
         title = { Text("Hapus Transaksi?") },
@@ -495,18 +492,18 @@ fun DeleteFinanceConfirmDialog(
                 Text(
                     text = "${tx.categoryEnum.label} sebesar ${FormatUtils.formatRupiah(tx.amount)} pada ${FormatUtils.formatDateMillis(tx.transactionDateMillis)} akan dihapus permanen.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GateTextPrimary
+                    color = colors.textPrimary
                 )
                 if (tx.linkedPayrollId.isNotBlank()) {
                     Surface(
-                        color = GateWarningSoft,
+                        color = colors.warningSoft,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "Catatan: Transaksi ini berasal dari sinkronisasi modul Upah & Kasbon.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = GateWarningText,
+                            color = colors.warningText,
                             modifier = Modifier.padding(10.dp)
                         )
                     }
@@ -517,7 +514,7 @@ fun DeleteFinanceConfirmDialog(
             Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GateDanger,
+                    containerColor = colors.danger,
                     contentColor = GateWhite
                 ),
                 modifier = Modifier.testTag("confirm_delete_finance_button")
@@ -537,6 +534,7 @@ fun ChangeAdminPinDialog(
     onDismiss: () -> Unit,
     onSuccess: (String) -> Unit
 ) {
+    val colors = GateThemeColors.current
     val hasExisting = pinManager.hasPin()
     var currentPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
@@ -551,7 +549,7 @@ fun ChangeAdminPinDialog(
                 Text(
                     text = "PIN Admin melindungi seluruh laporan, transaksi, dan ekspor Keuangan.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = GateTextSecondary
+                    color = colors.textSecondary
                 )
                 if (hasExisting) {
                     OutlinedTextField(
@@ -585,7 +583,7 @@ fun ChangeAdminPinDialog(
                 if (errorText != null) {
                     Text(
                         text = errorText!!,
-                        color = GateDanger,
+                        color = colors.danger,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -628,6 +626,7 @@ fun FinanceBackupDialog(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit
 ) {
+    val colors = GateThemeColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Backup & Pulihkan Data GATE") },
@@ -636,17 +635,17 @@ fun FinanceBackupDialog(
                 Text(
                     text = "File backup (.json) menyimpan seluruh data offline: Pegawai, Order & Survei, Laporan Progres, Stok Bahan, Upah & Kasbon, serta seluruh Transaksi Keuangan.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GateTextPrimary
+                    color = colors.textPrimary
                 )
                 Surface(
-                    color = GateWarningSoft,
+                    color = colors.warningSoft,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "Perhatian: Memulihkan (Restore) backup akan mengganti data lokal yang tersimpan di perangkat saat ini.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = GateWarningText,
+                        color = colors.warningText,
                         modifier = Modifier.padding(10.dp)
                     )
                 }

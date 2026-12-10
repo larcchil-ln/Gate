@@ -56,58 +56,115 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.model.OrderStage
-import com.example.ui.theme.GateBackground
 import com.example.ui.theme.GateCharcoal
-import com.example.ui.theme.GateDarkGreen
-import com.example.ui.theme.GateEmerald
-import com.example.ui.theme.GateEmeraldSoft
-import com.example.ui.theme.GateOutline
-import com.example.ui.theme.GateSurfaceVariant
-import com.example.ui.theme.GateTextSecondary
-import com.example.ui.theme.GateWarningSoft
-import com.example.ui.theme.GateWarningText
+import com.example.ui.theme.GateThemeColors
 import com.example.ui.theme.GateWhite
-import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.FormatUtils
 import com.example.util.PhotoEncodingHelper
 
 /**
- * Standard GATE minimalist white card with subtle shadow and crisp hairline border.
+ * Standard GATE minimalist card with subtle shadow and crisp hairline border.
  */
 @Composable
 fun GateCard(
     modifier: Modifier = Modifier,
-    borderColor: Color = GateOutline,
-    containerColor: Color = GateWhite,
+    borderColor: Color? = null,
+    containerColor: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val colors = GateThemeColors.current
+    val resolvedContainer = containerColor ?: colors.surface
+    val resolvedBorder = borderColor ?: colors.outline
     val cardModifier = if (onClick != null) modifier.clickable { onClick() } else modifier
     Card(
         modifier = cardModifier,
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp),
-        border = BorderStroke(1.dp, borderColor)
+        colors = CardDefaults.cardColors(containerColor = resolvedContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isOledDark) 0.dp else 1.5.dp),
+        border = BorderStroke(1.dp, resolvedBorder)
     ) {
         Column(content = content)
     }
 }
 
-fun stageColor(stage: OrderStage): Color = when (stage) {
-    OrderStage.SURVEI -> GateTextSecondary
-    OrderStage.POTONG -> GateWarningText
-    OrderStage.LAS -> GateWarningText
-    OrderStage.PASANG -> GateDarkGreen
-    OrderStage.SELESAI -> GateDarkGreen
+/**
+ * Clean, human-friendly screen header with status bar awareness for top-level modules.
+ */
+@Composable
+fun GateScreenHeader(
+    title: String,
+    subtitle: String,
+    badgeText: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val colors = GateThemeColors.current
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (!badgeText.isNullOrBlank()) {
+            Spacer(modifier = Modifier.size(10.dp))
+            Surface(
+                color = colors.emeraldSoft,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, colors.emeraldBorder)
+            ) {
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = colors.accentGreen,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
+    }
 }
 
-fun stageContainerColor(stage: OrderStage): Color = when (stage) {
-    OrderStage.SURVEI -> GateSurfaceVariant
-    OrderStage.POTONG -> GateWarningSoft
-    OrderStage.LAS -> GateWarningSoft
-    OrderStage.PASANG -> GateEmeraldSoft
-    OrderStage.SELESAI -> GateEmeraldSoft
+@Composable
+fun stageColor(stage: OrderStage): Color {
+    val colors = GateThemeColors.current
+    return when (stage) {
+        OrderStage.SURVEI -> colors.textSecondary
+        OrderStage.POTONG -> colors.warningText
+        OrderStage.LAS -> colors.warningText
+        OrderStage.PASANG -> colors.accentGreen
+        OrderStage.SELESAI -> colors.accentGreen
+    }
+}
+
+@Composable
+fun stageContainerColor(stage: OrderStage): Color {
+    val colors = GateThemeColors.current
+    return when (stage) {
+        OrderStage.SURVEI -> colors.surfaceVariant
+        OrderStage.POTONG -> colors.warningSoft
+        OrderStage.LAS -> colors.warningSoft
+        OrderStage.PASANG -> colors.emeraldSoft
+        OrderStage.SELESAI -> colors.emeraldSoft
+    }
 }
 
 fun stageIcon(stage: OrderStage): ImageVector = when (stage) {
@@ -150,11 +207,12 @@ fun StageBadge(stage: OrderStage, modifier: Modifier = Modifier) {
 
 @Composable
 fun MiniStageProgressBar(currentStage: OrderStage, modifier: Modifier = Modifier) {
+    val colors = GateThemeColors.current
     val stages = OrderStage.entries
     val activeFill = when (currentStage) {
-        OrderStage.SURVEI -> GateTextSecondary
-        OrderStage.POTONG, OrderStage.LAS -> GateWarningText
-        OrderStage.PASANG, OrderStage.SELESAI -> GateEmerald
+        OrderStage.SURVEI -> colors.textSecondary
+        OrderStage.POTONG, OrderStage.LAS -> colors.warningText
+        OrderStage.PASANG, OrderStage.SELESAI -> colors.emerald
     }
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -168,7 +226,7 @@ fun MiniStageProgressBar(currentStage: OrderStage, modifier: Modifier = Modifier
                     .weight(1f)
                     .height(4.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(if (reached) activeFill else GateOutline)
+                    .background(if (reached) activeFill else colors.outline)
             )
         }
     }
@@ -176,59 +234,96 @@ fun MiniStageProgressBar(currentStage: OrderStage, modifier: Modifier = Modifier
 
 @Composable
 fun StagePipelineStepper(currentStage: OrderStage, modifier: Modifier = Modifier) {
+    val colors = GateThemeColors.current
     val stages = OrderStage.entries
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        stages.forEachIndexed { index, stage ->
-            val isCompleted = index < currentStage.stepIndex
-            val isCurrent = index == currentStage.stepIndex
-            val nodeBg = when {
-                isCurrent -> GateEmerald
-                isCompleted -> GateDarkGreen
-                else -> GateSurfaceVariant
-            }
-            val nodeFg = when {
-                isCurrent -> GateCharcoal
-                isCompleted -> GateWhite
-                else -> GateTextSecondary
-            }
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(nodeBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isCompleted) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = nodeFg,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    } else {
-                        Text(
-                            text = "${index + 1}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = nodeFg
-                        )
-                    }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            stages.forEachIndexed { index, stage ->
+                val isCompleted = index < currentStage.stepIndex
+                val isCurrent = index == currentStage.stepIndex
+                val nodeBg = when {
+                    isCurrent -> colors.emerald
+                    isCompleted -> colors.accentGreen
+                    else -> colors.surfaceVariant
                 }
-                Spacer(modifier = Modifier.height(5.dp))
-                Text(
-                    text = stage.shortLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isCurrent) GateDarkGreen else GateTextSecondary,
-                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                val nodeFg = when {
+                    isCurrent -> GateCharcoal
+                    isCompleted -> if (colors.isOledDark) GateCharcoal else GateWhite
+                    else -> colors.textSecondary
+                }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(2.5.dp)
+                                    .background(
+                                        when {
+                                            index == 0 -> Color.Transparent
+                                            index <= currentStage.stepIndex -> colors.accentGreen
+                                            else -> colors.outline
+                                        }
+                                    )
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(2.5.dp)
+                                    .background(
+                                        when {
+                                            index == stages.lastIndex -> Color.Transparent
+                                            index < currentStage.stepIndex -> colors.accentGreen
+                                            else -> colors.outline
+                                        }
+                                    )
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(nodeBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isCompleted) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = nodeFg,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
+                                Text(
+                                    text = "${index + 1}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = nodeFg
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stage.shortLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isCurrent) colors.accentGreen else colors.textSecondary,
+                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -243,6 +338,7 @@ fun GateBlueprintDiagram(
     railType: String,
     modifier: Modifier = Modifier
 ) {
+    val colors = GateThemeColors.current
     GateCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -250,19 +346,33 @@ fun GateBlueprintDiagram(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "SKETSA UKURAN BENGKEL",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = GateTextSecondary
-                )
-                Text(
-                    text = FormatUtils.formatDimensionCm(widthCm, heightCm),
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = JetBrainsMonoFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = GateDarkGreen
-                )
+                Column {
+                    Text(
+                        text = "Sketsa Ukuran Bengkel",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = "Acuan potong & rakit daun pintu",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                }
+                Surface(
+                    color = colors.emeraldSoft,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = FormatUtils.formatDimensionCm(widthCm, heightCm),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = colors.accentGreen,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -272,7 +382,7 @@ fun GateBlueprintDiagram(
                     .fillMaxWidth()
                     .height(152.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(GateBackground)
+                    .background(colors.background)
                     .padding(12.dp)
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -285,27 +395,27 @@ fun GateBlueprintDiagram(
 
                     // Top dimension line (Lebar)
                     drawLine(
-                        color = GateDarkGreen,
+                        color = colors.accentGreen,
                         start = Offset(padLeft, 10f),
                         end = Offset(padLeft + gateW, 10f),
                         strokeWidth = 3f
                     )
-                    drawLine(GateDarkGreen, Offset(padLeft, 4f), Offset(padLeft, 16f), strokeWidth = 3f)
-                    drawLine(GateDarkGreen, Offset(padLeft + gateW, 4f), Offset(padLeft + gateW, 16f), strokeWidth = 3f)
+                    drawLine(colors.accentGreen, Offset(padLeft, 4f), Offset(padLeft, 16f), strokeWidth = 3f)
+                    drawLine(colors.accentGreen, Offset(padLeft + gateW, 4f), Offset(padLeft + gateW, 16f), strokeWidth = 3f)
 
                     // Left dimension line (Tinggi)
                     drawLine(
-                        color = GateDarkGreen,
+                        color = colors.accentGreen,
                         start = Offset(12f, padTop),
                         end = Offset(12f, padTop + gateH),
                         strokeWidth = 3f
                     )
-                    drawLine(GateDarkGreen, Offset(6f, padTop), Offset(18f, padTop), strokeWidth = 3f)
-                    drawLine(GateDarkGreen, Offset(6f, padTop + gateH), Offset(18f, padTop + gateH), strokeWidth = 3f)
+                    drawLine(colors.accentGreen, Offset(6f, padTop), Offset(18f, padTop), strokeWidth = 3f)
+                    drawLine(colors.accentGreen, Offset(6f, padTop + gateH), Offset(18f, padTop + gateH), strokeWidth = 3f)
 
                     // Outer frame
                     drawRect(
-                        color = GateCharcoal,
+                        color = colors.blueprintLine,
                         topLeft = Offset(padLeft, padTop),
                         size = Size(gateW, gateH),
                         style = Stroke(width = 4.5f)
@@ -313,7 +423,7 @@ fun GateBlueprintDiagram(
 
                     // Bottom rail
                     drawLine(
-                        color = GateCharcoal,
+                        color = colors.blueprintLine,
                         start = Offset(padLeft - 8f, padTop + gateH + 4f),
                         end = Offset(padLeft + gateW + 8f, padTop + gateH + 4f),
                         strokeWidth = 6f
@@ -325,7 +435,7 @@ fun GateBlueprintDiagram(
                     for (i in 1 until slatCount) {
                         val x = padLeft + i * stepX
                         drawLine(
-                            color = GateCharcoal.copy(alpha = 0.55f),
+                            color = colors.blueprintLine.copy(alpha = 0.55f),
                             start = Offset(x, padTop),
                             end = Offset(x, padTop + gateH),
                             strokeWidth = 2f
@@ -338,25 +448,25 @@ fun GateBlueprintDiagram(
                         val x1 = padLeft + i * stepX
                         val x2 = x1 + stepX
                         drawLine(
-                            color = GateTextSecondary.copy(alpha = 0.65f),
+                            color = colors.textSecondary.copy(alpha = 0.65f),
                             start = Offset(x1, padTop + gateH * 0.18f),
                             end = Offset(x2, padTop + gateH * 0.42f),
                             strokeWidth = 2f
                         )
                         drawLine(
-                            color = GateTextSecondary.copy(alpha = 0.65f),
+                            color = colors.textSecondary.copy(alpha = 0.65f),
                             start = Offset(x2, padTop + gateH * 0.18f),
                             end = Offset(x1, padTop + gateH * 0.42f),
                             strokeWidth = 2f
                         )
                         drawLine(
-                            color = GateTextSecondary.copy(alpha = 0.65f),
+                            color = colors.textSecondary.copy(alpha = 0.65f),
                             start = Offset(x1, padTop + gateH * 0.62f),
                             end = Offset(x2, padTop + gateH * 0.86f),
                             strokeWidth = 2f
                         )
                         drawLine(
-                            color = GateTextSecondary.copy(alpha = 0.65f),
+                            color = colors.textSecondary.copy(alpha = 0.65f),
                             start = Offset(x2, padTop + gateH * 0.62f),
                             end = Offset(x1, padTop + gateH * 0.86f),
                             strokeWidth = 2f
@@ -367,7 +477,7 @@ fun GateBlueprintDiagram(
                     if (openingSide.contains("Tengah", ignoreCase = true)) {
                         val midX = padLeft + gateW / 2f
                         drawLine(
-                            color = GateEmerald,
+                            color = colors.emerald,
                             start = Offset(midX, padTop - 4f),
                             end = Offset(midX, padTop + gateH + 4f),
                             strokeWidth = 3f,
@@ -393,21 +503,22 @@ fun GateBlueprintDiagram(
 
 @Composable
 private fun SpecTagChip(label: String, value: String, modifier: Modifier = Modifier) {
+    val colors = GateThemeColors.current
     Surface(
         modifier = modifier,
-        color = GateBackground,
+        color = colors.surfaceVariant,
         shape = RoundedCornerShape(10.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodySmall,
-                color = GateTextSecondary
+                color = colors.textSecondary
             )
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -422,6 +533,7 @@ fun Base64PhotoThumbnail(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
+    val colors = GateThemeColors.current
     val bitmap = remember(base64) { PhotoEncodingHelper.decodeBase64ToImageBitmap(base64) }
     if (bitmap != null) {
         Image(
@@ -435,13 +547,13 @@ fun Base64PhotoThumbnail(
     } else {
         Surface(
             modifier = modifier.clip(RoundedCornerShape(12.dp)),
-            color = GateSurfaceVariant
+            color = colors.surfaceVariant
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Photo,
                     contentDescription = contentDescription,
-                    tint = GateTextSecondary,
+                    tint = colors.textSecondary,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -521,6 +633,7 @@ fun EmptyWorkshopState(
     onSecondary: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val colors = GateThemeColors.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -542,14 +655,14 @@ fun EmptyWorkshopState(
             text = title,
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onBackground
+            color = colors.textPrimary
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
-            color = GateTextSecondary
+            color = colors.textSecondary
         )
         if (actionLabel != null && onAction != null) {
             Spacer(modifier = Modifier.height(18.dp))

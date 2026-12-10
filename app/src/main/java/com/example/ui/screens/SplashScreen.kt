@@ -22,6 +22,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.theme.GateCharcoal
+import com.example.ui.theme.GateOledBlack
+import com.example.ui.theme.GateThemeColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -29,6 +31,7 @@ import kotlinx.coroutines.launch
 fun GateSplashScreen(onFinished: () -> Unit) {
     val scale = remember { Animatable(0.88f) }
     val alpha = remember { Animatable(0f) }
+    val splashBg = if (GateThemeColors.current.isOledDark) GateOledBlack else GateCharcoal
 
     LaunchedEffect(Unit) {
         launch {
@@ -53,7 +56,7 @@ fun GateSplashScreen(onFinished: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(GateCharcoal),
+            .background(splashBg),
         contentAlignment = Alignment.Center
     ) {
         Image(

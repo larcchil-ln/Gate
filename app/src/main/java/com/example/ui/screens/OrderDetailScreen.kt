@@ -65,15 +65,10 @@ import com.example.ui.components.GateBlueprintDiagram
 import com.example.ui.components.GateCard
 import com.example.ui.components.StageBadge
 import com.example.ui.components.StagePipelineStepper
-import com.example.ui.theme.GateBackground
 import com.example.ui.theme.GateCharcoal
-import com.example.ui.theme.GateDarkGreen
 import com.example.ui.theme.GateEmerald
-import com.example.ui.theme.GateEmeraldSoft
-import com.example.ui.theme.GateTextPrimary
-import com.example.ui.theme.GateTextSecondary
-import com.example.ui.theme.GateWhite
-import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.GateThemeColors
+import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.FormatUtils
 import java.util.Locale
 
@@ -99,6 +94,7 @@ fun OrderDetailScreen(
     onDeleteOrder: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val colors = GateThemeColors.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var showEditOrderDialog by remember { mutableStateOf(false) }
     var showEditSurveyDialog by remember { mutableStateOf(false) }
@@ -108,10 +104,13 @@ fun OrderDetailScreen(
 
     if (order == null) {
         Scaffold(
-            containerColor = GateBackground,
+            containerColor = colors.background,
             topBar = {
                 TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = GateWhite),
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = colors.surface,
+                        titleContentColor = colors.textPrimary
+                    ),
                     title = { Text("Detail Order") },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -124,13 +123,13 @@ fun OrderDetailScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(GateBackground)
+                    .background(colors.background)
                     .padding(padding)
                     .padding(24.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Order tidak ditemukan atau sudah dihapus.")
+                Text("Order tidak ditemukan atau sudah dihapus.", color = colors.textPrimary)
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = onBack, shape = RoundedCornerShape(12.dp)) { Text("Kembali") }
             }
@@ -139,17 +138,20 @@ fun OrderDetailScreen(
     }
 
     Scaffold(
-        containerColor = GateBackground,
+        containerColor = colors.background,
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = GateWhite),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colors.surface,
+                    titleContentColor = colors.textPrimary
+                ),
                 title = {
                     Column {
                         Text(order.customerName, maxLines = 1)
                         Text(
                             text = "${order.orderCode} • ${order.assigneeName}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = GateTextSecondary
+                            color = colors.textSecondary
                         )
                     }
                 },
@@ -178,17 +180,18 @@ fun OrderDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(GateBackground)
+                .background(colors.background)
                 .padding(innerPadding)
         ) {
             SecondaryTabRow(
                 selectedTabIndex = selectedTab,
-                containerColor = GateWhite
+                containerColor = colors.surface,
+                contentColor = colors.accentGreen
             ) {
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Progres & Info") }
+                    text = { Text("Progres Kerja") }
                 )
                 Tab(
                     selected = selectedTab == 1,
@@ -211,7 +214,19 @@ fun OrderDetailScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Alur Pekerjaan", style = MaterialTheme.typography.titleMedium)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Alur Pekerjaan", style = MaterialTheme.typography.titleMedium)
+                                        val nextStage = order.stageEnum.nextStageOrNull()
+                                        Text(
+                                            text = if (nextStage != null) {
+                                                "Langkah berikutnya: ${nextStage.label}"
+                                            } else {
+                                                "Semua tahap pengerjaan selesai"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textSecondary
+                                        )
+                                    }
                                     StageBadge(stage = order.stageEnum)
                                 }
                                 Spacer(Modifier.height(16.dp))
@@ -239,12 +254,12 @@ fun OrderDetailScreen(
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Info Pelanggan & Lokasi", style = MaterialTheme.typography.titleMedium)
                                 Row(verticalAlignment = Alignment.Top) {
-                                    Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = GateDarkGreen, modifier = Modifier.size(19.dp))
+                                    Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = colors.accentGreen, modifier = Modifier.size(19.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(order.address, style = MaterialTheme.typography.bodyMedium)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Person, contentDescription = null, tint = GateDarkGreen, modifier = Modifier.size(19.dp))
+                                    Icon(Icons.Rounded.Person, contentDescription = null, tint = colors.accentGreen, modifier = Modifier.size(19.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text("Penanggung Jawab: ${order.assigneeName}", style = MaterialTheme.typography.bodyMedium)
                                 }
@@ -275,8 +290,8 @@ fun OrderDetailScreen(
                                             },
                                             shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.filledTonalButtonColors(
-                                                containerColor = GateEmeraldSoft,
-                                                contentColor = GateDarkGreen
+                                                containerColor = colors.emeraldSoft,
+                                                contentColor = colors.accentGreen
                                             ),
                                             modifier = Modifier.weight(1f)
                                         ) {
@@ -294,7 +309,7 @@ fun OrderDetailScreen(
                         Text(
                             text = "Riwayat Laporan Progres (${reports.size})",
                             style = MaterialTheme.typography.titleMedium,
-                            color = GateTextPrimary
+                            color = colors.textPrimary
                         )
                     }
 
@@ -304,7 +319,7 @@ fun OrderDetailScreen(
                                 Text(
                                     text = "Belum ada laporan progres untuk order ini. Tekan tombol di atas untuk mencatat hasil survei, potong, las, atau pemasangan.",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = GateTextSecondary,
+                                    color = colors.textSecondary,
                                     modifier = Modifier.padding(16.dp)
                                 )
                             }
@@ -328,7 +343,7 @@ fun OrderDetailScreen(
                                     Text(
                                         text = FormatUtils.formatTimestamp(report.createdAt),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = GateTextSecondary
+                                        color = colors.textSecondary
                                     )
                                     Spacer(Modifier.height(8.dp))
                                     Text(
@@ -403,8 +418,8 @@ fun OrderDetailScreen(
                                         onClick = { showEditSurveyDialog = true },
                                         shape = RoundedCornerShape(10.dp),
                                         colors = ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = GateEmeraldSoft,
-                                            contentColor = GateDarkGreen
+                                            containerColor = colors.emeraldSoft,
+                                            contentColor = colors.accentGreen
                                         ),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                         modifier = Modifier.testTag("edit_survey_button")
@@ -417,7 +432,7 @@ fun OrderDetailScreen(
                                 Text(
                                     text = order.surveyNotes.ifBlank { "Belum ada catatan survei khusus." },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (order.surveyNotes.isBlank()) GateTextSecondary else GateTextPrimary
+                                    color = if (order.surveyNotes.isBlank()) colors.textSecondary else colors.textPrimary
                                 )
                             }
                         }
@@ -440,7 +455,7 @@ fun OrderDetailScreen(
                                     Text(
                                         text = "Belum ada foto lokasi yang diunggah saat survei.",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = GateTextSecondary
+                                        color = colors.textSecondary
                                     )
                                 }
                                 OutlinedButton(
@@ -525,21 +540,23 @@ fun OrderDetailScreen(
 
 @Composable
 private fun DimensionMetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    val colors = GateThemeColors.current
     GateCard(modifier = modifier) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = GateTextSecondary
+                color = colors.textSecondary
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = JetBrainsMonoFamily,
-                    fontWeight = FontWeight.Bold
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
                 ),
-                color = GateDarkGreen
+                color = colors.accentGreen
             )
         }
     }

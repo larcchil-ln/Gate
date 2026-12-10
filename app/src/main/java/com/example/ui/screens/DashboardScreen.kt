@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,11 +26,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Person
@@ -45,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -61,6 +67,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -73,21 +80,11 @@ import com.example.ui.components.FullScreenPhotoDialog
 import com.example.ui.components.GateCard
 import com.example.ui.components.MiniStageProgressBar
 import com.example.ui.components.StageBadge
-import com.example.ui.theme.GateBackground
 import com.example.ui.theme.GateCharcoal
-import com.example.ui.theme.GateDanger
-import com.example.ui.theme.GateDangerSoft
-import com.example.ui.theme.GateDangerText
-import com.example.ui.theme.GateDarkGreen
 import com.example.ui.theme.GateEmerald
-import com.example.ui.theme.GateEmeraldSoft
-import com.example.ui.theme.GateSurfaceVariant
-import com.example.ui.theme.GateTextPrimary
-import com.example.ui.theme.GateTextSecondary
-import com.example.ui.theme.GateWarningSoft
-import com.example.ui.theme.GateWarningText
+import com.example.ui.theme.GateThemeColors
 import com.example.ui.theme.GateWhite
-import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.FormatUtils
 import com.example.viewmodel.GateWorkspaceData
 
@@ -95,14 +92,18 @@ import com.example.viewmodel.GateWorkspaceData
 fun DashboardScreen(
     data: GateWorkspaceData,
     isMutating: Boolean,
+    isOledDark: Boolean,
+    onToggleTheme: (Boolean) -> Unit,
     onOpenOrderDetail: (String) -> Unit,
     onQuickUpdateProgress: (WorkOrder) -> Unit,
     onNavigateToOrders: () -> Unit,
     onNavigateToStock: () -> Unit,
     onNavigateToPayroll: () -> Unit,
+    onNavigateToFinance: () -> Unit,
     onCreateOrderClick: () -> Unit,
     onSeedSampleData: () -> Unit
 ) {
+    val colors = GateThemeColors.current
     val activeOrders = data.activeOrders
     val featuredOrder = activeOrders.firstOrNull()
     val latestReport = data.progressReports.firstOrNull()
@@ -113,19 +114,20 @@ fun DashboardScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(GateBackground)
+            .background(colors.background)
             .statusBarsPadding(),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Minimalist Hero Banner
+        // Premium Hero Banner with Theme Switcher on the right inside the banner
         item {
             Card(
                 shape = MaterialTheme.shapes.large,
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isOledDark) 0.dp else 3.dp),
+                border = if (colors.isOledDark) BorderStroke(1.dp, colors.outline) else null,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(176.dp)
+                    .height(182.dp)
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Image(
@@ -134,11 +136,18 @@ fun DashboardScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
-                    // Clean solid soft scrim — avoids heavy multi-stop gradients
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(GateCharcoal.copy(alpha = 0.56f))
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        GateCharcoal.copy(alpha = 0.72f),
+                                        GateCharcoal.copy(alpha = 0.56f),
+                                        GateCharcoal.copy(alpha = 0.78f)
+                                    )
+                                )
+                            )
                             .padding(18.dp)
                     ) {
                         Column(
@@ -146,39 +155,52 @@ fun DashboardScreen(
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    color = GateCharcoal.copy(alpha = 0.72f),
-                                    shape = RoundedCornerShape(12.dp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.img_splash_logo),
-                                        contentDescription = "Logo Gate",
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .padding(7.dp)
-                                    )
+                                    Surface(
+                                        color = GateCharcoal.copy(alpha = 0.80f),
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, GateWhite.copy(alpha = 0.14f))
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = R.drawable.img_splash_logo),
+                                            contentDescription = "Logo Gate",
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .padding(7.dp)
+                                        )
+                                    }
+                                    Column {
+                                        Text(
+                                            text = buildAnnotatedString {
+                                                append("Gate")
+                                                withStyle(SpanStyle(color = GateEmerald)) {
+                                                    append(".")
+                                                }
+                                            },
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            color = GateWhite
+                                        )
+                                        Text(
+                                            text = "Created by oel",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = GateWhite.copy(alpha = 0.84f)
+                                        )
+                                    }
                                 }
-                                Column {
-                                    Text(
-                                        text = buildAnnotatedString {
-                                            append("Gate")
-                                            withStyle(SpanStyle(color = GateEmerald)) {
-                                                append(".")
-                                            }
-                                        },
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        color = GateWhite
-                                    )
-                                    Text(
-                                        text = "Created by oel",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = GateWhite.copy(alpha = 0.85f)
-                                    )
-                                }
+
+                                BannerThemeSwitcher(
+                                    isOledDark = isOledDark,
+                                    onToggleTheme = onToggleTheme
+                                )
                             }
 
                             Row(
@@ -187,8 +209,9 @@ fun DashboardScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(
-                                    color = GateCharcoal.copy(alpha = 0.72f),
-                                    shape = RoundedCornerShape(10.dp)
+                                    color = GateCharcoal.copy(alpha = 0.76f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, GateWhite.copy(alpha = 0.12f))
                                 ) {
                                     Text(
                                         text = "Semangat Guys",
@@ -207,7 +230,7 @@ fun DashboardScreen(
                                         containerColor = GateEmerald,
                                         contentColor = GateCharcoal
                                     ),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                    contentPadding = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
                                     modifier = Modifier.testTag("dashboard_add_order_button")
                                 ) {
                                     Icon(
@@ -225,7 +248,7 @@ fun DashboardScreen(
             }
         }
 
-        // Low-Stock Alert Banner (animated smooth appearance)
+        // Low-Stock Alert Banner
         item {
             AnimatedVisibility(
                 visible = lowStock.isNotEmpty(),
@@ -233,8 +256,8 @@ fun DashboardScreen(
                 exit = fadeOut() + shrinkVertically()
             ) {
                 GateCard(
-                    containerColor = GateDangerSoft,
-                    borderColor = GateDanger.copy(alpha = 0.28f),
+                    containerColor = colors.dangerSoft,
+                    borderColor = colors.danger.copy(alpha = 0.35f),
                     onClick = onNavigateToStock,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -246,31 +269,31 @@ fun DashboardScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(GateDanger.copy(alpha = 0.14f)),
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.danger.copy(alpha = 0.16f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.WarningAmber,
                                 contentDescription = "Stok menipis",
-                                tint = GateDanger,
-                                modifier = Modifier.size(20.dp)
+                                tint = colors.danger,
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${lowStock.size} Bahan Stok Menipis",
+                                text = "Perlu Belanja: ${lowStock.size} Bahan Menipis",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = GateDangerText
+                                color = colors.dangerText
                             )
                             Text(
                                 text = lowStock.take(2).joinToString(", ") {
-                                    "${it.name} (${FormatUtils.formatQuantity(it.quantity)} ${it.unit})"
+                                    "${it.name} (sisa ${FormatUtils.formatQuantity(it.quantity)} ${it.unit})"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = GateDangerText.copy(alpha = 0.85f),
+                                color = colors.dangerText.copy(alpha = 0.88f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -278,7 +301,7 @@ fun DashboardScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = "Cek stok",
-                            tint = GateDanger,
+                            tint = colors.danger,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -286,9 +309,62 @@ fun DashboardScreen(
             }
         }
 
+        // Intuitive Quick Menu Row for laypersons
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Menu Cepat",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QuickActionTile(
+                        label = "Order",
+                        icon = Icons.Rounded.Build,
+                        tint = colors.accentGreen,
+                        bg = colors.emeraldSoft,
+                        onClick = onNavigateToOrders,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionTile(
+                        label = "Stok",
+                        icon = Icons.Rounded.Inventory2,
+                        tint = if (lowStock.isNotEmpty()) colors.danger else colors.accentGreen,
+                        bg = if (lowStock.isNotEmpty()) colors.dangerSoft else colors.emeraldSoft,
+                        onClick = onNavigateToStock,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionTile(
+                        label = "Upah",
+                        icon = Icons.Rounded.Payments,
+                        tint = colors.warningText,
+                        bg = colors.warningSoft,
+                        onClick = onNavigateToPayroll,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionTile(
+                        label = "Keuangan",
+                        icon = Icons.Rounded.AccountBalanceWallet,
+                        tint = colors.accentGreen,
+                        bg = colors.emeraldSoft,
+                        onClick = onNavigateToFinance,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
         // Clean 2x2 Summary Metrics
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Ringkasan Hari Ini",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -296,21 +372,21 @@ fun DashboardScreen(
                     KpiCard(
                         title = "Order Aktif",
                         value = activeOrders.size.toString(),
-                        subtitle = "${activeOrders.count { it.stageEnum == OrderStage.SURVEI }} tahap survei",
-                        iconTint = GateDarkGreen,
-                        iconBg = GateEmeraldSoft,
+                        subtitle = "${activeOrders.count { it.stageEnum == OrderStage.SURVEI }} menunggu survei",
+                        iconTint = colors.accentGreen,
+                        iconBg = colors.emeraldSoft,
                         icon = Icons.Rounded.Straighten,
                         onClick = onNavigateToOrders,
                         modifier = Modifier.weight(1f)
                     )
                     KpiCard(
-                        title = "Proses Bengkel",
+                        title = "Dikerjakan",
                         value = activeOrders.count {
                             it.stageEnum == OrderStage.POTONG || it.stageEnum == OrderStage.LAS
                         }.toString(),
                         subtitle = "${activeOrders.count { it.stageEnum == OrderStage.PASANG }} siap pasang",
-                        iconTint = GateWarningText,
-                        iconBg = GateWarningSoft,
+                        iconTint = colors.warningText,
+                        iconBg = colors.warningSoft,
                         icon = Icons.Rounded.Build,
                         onClick = onNavigateToOrders,
                         modifier = Modifier.weight(1f)
@@ -325,8 +401,8 @@ fun DashboardScreen(
                         title = "Stok Menipis",
                         value = lowStock.size.toString(),
                         subtitle = "dari ${data.materials.size} jenis bahan",
-                        iconTint = if (lowStock.isNotEmpty()) GateDanger else GateDarkGreen,
-                        iconBg = if (lowStock.isNotEmpty()) GateDangerSoft else GateEmeraldSoft,
+                        iconTint = if (lowStock.isNotEmpty()) colors.danger else colors.accentGreen,
+                        iconBg = if (lowStock.isNotEmpty()) colors.dangerSoft else colors.emeraldSoft,
                         icon = Icons.Rounded.Inventory2,
                         onClick = onNavigateToStock,
                         modifier = Modifier.weight(1f)
@@ -334,9 +410,9 @@ fun DashboardScreen(
                     KpiCard(
                         title = "Kasbon Aktif",
                         value = FormatUtils.formatRupiah(totalActiveKasbon),
-                        subtitle = "${data.workers.size} pegawai aktif",
-                        iconTint = GateTextPrimary,
-                        iconBg = GateSurfaceVariant,
+                        subtitle = "${data.workers.size} pegawai terdaftar",
+                        iconTint = colors.textPrimary,
+                        iconBg = colors.surfaceVariant,
                         icon = Icons.Rounded.Payments,
                         onClick = onNavigateToPayroll,
                         modifier = Modifier.weight(1f)
@@ -377,13 +453,19 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Semua order sudah selesai.",
+                                text = "Semua order sudah selesai dikerjakan.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = GateTextSecondary
+                                color = colors.textSecondary,
+                                modifier = Modifier.weight(1f)
                             )
+                            Spacer(Modifier.width(10.dp))
                             Button(
                                 onClick = onCreateOrderClick,
-                                shape = RoundedCornerShape(10.dp)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = GateEmerald,
+                                    contentColor = GateCharcoal
+                                ),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text("Tambah Order")
                             }
@@ -422,7 +504,7 @@ fun DashboardScreen(
                                 Base64PhotoThumbnail(
                                     base64 = latestReport.photoBase64,
                                     contentDescription = "Foto progres ${latestReport.orderTitle}",
-                                    modifier = Modifier.size(64.dp),
+                                    modifier = Modifier.size(66.dp),
                                     onClick = {
                                         previewPhoto = latestReport.photoBase64 to "${latestReport.stageEnum.label} • ${latestReport.orderTitle}"
                                     }
@@ -438,6 +520,7 @@ fun DashboardScreen(
                                     Text(
                                         text = latestReport.orderTitle,
                                         style = MaterialTheme.typography.titleMedium,
+                                        color = colors.textPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
@@ -449,15 +532,15 @@ fun DashboardScreen(
                                 Text(
                                     text = latestReport.note,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = GateTextSecondary,
+                                    color = colors.textSecondary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "${latestReport.workerName} • ${FormatUtils.formatTimestamp(latestReport.createdAt)}",
+                                    text = "Oleh ${latestReport.workerName} • ${FormatUtils.formatTimestamp(latestReport.createdAt)}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = GateDarkGreen
+                                    color = colors.accentGreen
                                 )
                             }
                         }
@@ -492,11 +575,112 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun QuickActionTile(
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    bg: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = GateThemeColors.current
+    GateCard(
+        onClick = onClick,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(bg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = tint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun BannerThemeSwitcher(
+    isOledDark: Boolean,
+    onToggleTheme: (Boolean) -> Unit
+) {
+    Surface(
+        color = GateCharcoal.copy(alpha = 0.82f),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, GateWhite.copy(alpha = 0.16f))
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (isOledDark) GateEmerald else Color.Transparent)
+                    .clickable { onToggleTheme(true) }
+                    .minimumInteractiveComponentSize()
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .testTag("theme_option_oled"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DarkMode,
+                    contentDescription = "Tema Gelap OLED",
+                    tint = if (isOledDark) GateCharcoal else GateWhite.copy(alpha = 0.82f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (!isOledDark) GateEmerald else Color.Transparent)
+                    .clickable { onToggleTheme(false) }
+                    .minimumInteractiveComponentSize()
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .testTag("theme_option_light"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.LightMode,
+                    contentDescription = "Tema Putih",
+                    tint = if (!isOledDark) GateCharcoal else GateWhite.copy(alpha = 0.82f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SectionHeaderRow(
     title: String,
     actionLabel: String,
     onAction: () -> Unit
 ) {
+    val colors = GateThemeColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -505,12 +689,12 @@ private fun SectionHeaderRow(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            color = GateTextPrimary
+            color = colors.textPrimary
         )
         Text(
             text = actionLabel,
             style = MaterialTheme.typography.labelLarge,
-            color = GateDarkGreen,
+            color = colors.accentGreen,
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
                 .clickable { onAction() }
@@ -530,6 +714,7 @@ private fun KpiCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = GateThemeColors.current
     GateCard(
         modifier = modifier,
         onClick = onClick
@@ -543,11 +728,11 @@ private fun KpiCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelMedium,
-                    color = GateTextSecondary
+                    color = colors.textSecondary
                 )
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(34.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(iconBg),
                     contentAlignment = Alignment.Center
@@ -556,7 +741,7 @@ private fun KpiCard(
                         imageVector = icon,
                         contentDescription = title,
                         tint = iconTint,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -564,10 +749,11 @@ private fun KpiCard(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = JetBrainsMonoFamily,
-                    fontWeight = FontWeight.Bold
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
                 ),
-                color = GateTextPrimary,
+                color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -575,7 +761,7 @@ private fun KpiCard(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = GateTextSecondary,
+                color = colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -589,6 +775,7 @@ private fun FeaturedOrderCard(
     onOpenDetail: () -> Unit,
     onQuickUpdateProgress: () -> Unit
 ) {
+    val colors = GateThemeColors.current
     GateCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = onOpenDetail
@@ -601,13 +788,17 @@ private fun FeaturedOrderCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
-                        color = GateEmeraldSoft,
+                        color = colors.emeraldSoft,
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = order.orderCode,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = GateDarkGreen,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = colors.accentGreen,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -615,7 +806,7 @@ private fun FeaturedOrderCard(
                     Text(
                         text = order.customerName,
                         style = MaterialTheme.typography.titleMedium,
-                        color = GateTextPrimary,
+                        color = colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -625,6 +816,18 @@ private fun FeaturedOrderCard(
             }
 
             Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Tahap ${order.stageEnum.stepIndex + 1} dari 5 • ${order.stageEnum.label}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = colors.textSecondary
+                )
+            }
+            Spacer(Modifier.height(6.dp))
             MiniStageProgressBar(currentStage = order.stageEnum)
             Spacer(Modifier.height(12.dp))
 
@@ -632,14 +835,14 @@ private fun FeaturedOrderCard(
                 Icon(
                     imageVector = Icons.Rounded.LocationOn,
                     contentDescription = null,
-                    tint = GateTextSecondary,
+                    tint = colors.textSecondary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = order.address,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GateTextSecondary,
+                    color = colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -652,16 +855,17 @@ private fun FeaturedOrderCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    color = GateBackground,
+                    color = colors.surfaceVariant,
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
                         text = FormatUtils.formatDimensionCm(order.widthCm, order.heightCm),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = JetBrainsMonoFamily,
-                            fontWeight = FontWeight.Bold
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
                         ),
-                        color = GateTextPrimary,
+                        color = colors.textPrimary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
@@ -669,14 +873,14 @@ private fun FeaturedOrderCard(
                     Icon(
                         imageVector = Icons.Rounded.Person,
                         contentDescription = null,
-                        tint = GateDarkGreen,
+                        tint = colors.accentGreen,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = order.assigneeName,
+                        text = "Tukang: ${order.assigneeName}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = GateDarkGreen,
+                        color = colors.accentGreen,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -694,7 +898,7 @@ private fun FeaturedOrderCard(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Text("Detail & Ukuran", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Lihat Detail", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Button(
                     onClick = onQuickUpdateProgress,

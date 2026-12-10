@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,6 +29,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,16 +47,13 @@ import com.example.model.Worker
 import com.example.ui.components.Base64PhotoThumbnail
 import com.example.ui.components.EmptyWorkshopState
 import com.example.ui.components.GateCard
+import com.example.ui.components.GateScreenHeader
 import com.example.ui.components.MiniStageProgressBar
 import com.example.ui.components.StageBadge
-import com.example.ui.theme.GateBackground
 import com.example.ui.theme.GateCharcoal
-import com.example.ui.theme.GateDarkGreen
 import com.example.ui.theme.GateEmerald
-import com.example.ui.theme.GateEmeraldSoft
-import com.example.ui.theme.GateTextPrimary
-import com.example.ui.theme.GateTextSecondary
-import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.GateThemeColors
+import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.util.FormatUtils
 
 @Composable
@@ -70,6 +69,7 @@ fun OrdersScreen(
     onOpenOrderDetail: (String) -> Unit,
     onCreateOrderClick: () -> Unit
 ) {
+    val colors = GateThemeColors.current
     val filteredOrders = remember(orders, searchQuery, selectedStage, selectedWorkerId) {
         orders.filter { order ->
             val matchesStage = selectedStage == null || order.stageEnum == selectedStage
@@ -85,7 +85,7 @@ fun OrdersScreen(
     }
 
     Scaffold(
-        containerColor = GateBackground,
+        containerColor = colors.background,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onCreateOrderClick,
@@ -100,17 +100,28 @@ fun OrdersScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(GateBackground)
+                .background(colors.background)
+                .statusBarsPadding()
                 .padding(innerPadding)
         ) {
-            Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                GateScreenHeader(
+                    title = "Daftar Pekerjaan",
+                    subtitle = "Pantau lokasi pasang, ukuran pintu, dan tukang tiap order",
+                    badgeText = "${orders.size} Order"
+                )
+                Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchChange,
-                    placeholder = { Text("Cari pelanggan, alamat, atau kode...") },
+                    placeholder = { Text("Cari nama pelanggan, alamat, atau kode...") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = colors.surface,
+                        unfocusedContainerColor = colors.surface
+                    ),
                     modifier = Modifier.fillMaxWidth().testTag("orders_search_input")
                 )
 
@@ -203,6 +214,7 @@ private fun WorkOrderCard(
     order: WorkOrder,
     onClick: () -> Unit
 ) {
+    val colors = GateThemeColors.current
     GateCard(
         onClick = onClick,
         modifier = Modifier
@@ -217,13 +229,13 @@ private fun WorkOrderCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
-                        color = GateEmeraldSoft,
+                        color = colors.emeraldSoft,
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = order.orderCode,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = GateDarkGreen,
+                            color = colors.accentGreen,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -231,7 +243,7 @@ private fun WorkOrderCard(
                     Text(
                         text = order.customerName,
                         style = MaterialTheme.typography.titleMedium,
-                        color = GateTextPrimary,
+                        color = colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -241,6 +253,12 @@ private fun WorkOrderCard(
             }
 
             Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Tahap ${order.stageEnum.stepIndex + 1}/5 • ${order.stageEnum.label}",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                color = colors.textSecondary
+            )
+            Spacer(Modifier.height(6.dp))
             MiniStageProgressBar(currentStage = order.stageEnum)
             Spacer(Modifier.height(12.dp))
 
@@ -248,14 +266,14 @@ private fun WorkOrderCard(
                 Icon(
                     imageVector = Icons.Rounded.LocationOn,
                     contentDescription = "Alamat",
-                    tint = GateTextSecondary,
+                    tint = colors.textSecondary,
                     modifier = Modifier.size(17.dp).padding(top = 2.dp)
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = order.address,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GateTextSecondary,
+                    color = colors.textSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -269,7 +287,7 @@ private fun WorkOrderCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    color = GateBackground,
+                    color = colors.surfaceVariant,
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Row(
@@ -279,29 +297,30 @@ private fun WorkOrderCard(
                         Icon(
                             Icons.Rounded.Straighten,
                             contentDescription = "Ukuran",
-                            tint = GateDarkGreen,
+                            tint = colors.accentGreen,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = FormatUtils.formatDimensionCm(order.widthCm, order.heightCm),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFamily,
-                                fontWeight = FontWeight.Bold
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
                             ),
-                            color = GateTextPrimary
+                            color = colors.textPrimary
                         )
                     }
                 }
 
                 Surface(
-                    color = GateBackground,
+                    color = colors.surfaceVariant,
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
                         text = order.gateModel,
                         style = MaterialTheme.typography.labelSmall,
-                        color = GateTextSecondary,
+                        color = colors.textSecondary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         maxLines = 1
                     )
@@ -319,14 +338,14 @@ private fun WorkOrderCard(
                     Icon(
                         Icons.Rounded.Person,
                         contentDescription = "Pegawai",
-                        tint = GateDarkGreen,
+                        tint = colors.accentGreen,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
                         text = order.assigneeName,
                         style = MaterialTheme.typography.labelMedium,
-                        color = GateDarkGreen,
+                        color = colors.accentGreen,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -334,7 +353,7 @@ private fun WorkOrderCard(
                         Text(
                             text = " • ${order.targetDate}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = GateTextSecondary,
+                            color = colors.textSecondary,
                             maxLines = 1
                         )
                     }
@@ -352,14 +371,14 @@ private fun WorkOrderCard(
             if (order.latestProgressNote.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
                 Surface(
-                    color = GateBackground,
+                    color = colors.surfaceVariant,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = order.latestProgressNote,
                         style = MaterialTheme.typography.bodySmall,
-                        color = GateTextSecondary,
+                        color = colors.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
