@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Build
@@ -127,9 +128,48 @@ private val topLevelDestinations = listOf(
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val crashFile = java.io.File(filesDir, "last_crash.txt")
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                crashFile.writeText(android.util.Log.getStackTraceString(throwable))
+            } catch (_: Throwable) {
+            }
+            previousHandler?.uncaughtException(thread, throwable)
+        }
         val themePrefs = ThemePreferenceManager(this)
         val settingsManager = GateLocalSettingsManager(this)
         setContent {
+            var crashReport by remember {
+                mutableStateOf(
+                    try {
+                        if (crashFile.exists()) crashFile.readText().take(2500) else null
+                    } catch (_: Throwable) {
+                        null
+                    }
+                )
+            }
+            crashReport?.let { report ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = {},
+                    title = { Text("Laporan error terakhir") },
+                    text = {
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
+                        ) {
+                            androidx.compose.foundation.text.selection.SelectionContainer {
+                                Text(report, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            try { crashFile.delete() } catch (_: Throwable) {}
+                            crashReport = null
+                        }) { Text("Tutup") }
+                    }
+                )
+            }
             var themeModeName by rememberSaveable { mutableStateOf(themePrefs.getThemeMode().name) }
             val themeMode = remember(themeModeName) {
                 GateThemeMode.entries.firstOrNull { it.name == themeModeName } ?: GateThemeMode.DARK
