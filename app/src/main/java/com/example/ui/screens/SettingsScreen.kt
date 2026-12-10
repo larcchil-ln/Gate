@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import com.example.ui.components.rememberImageSourcePicker
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -137,11 +138,10 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val colors = GateThemeColors.current
 
-    var activeDialog by remember { mutableStateOf<ActiveSettingsDialog?>(null) }
+    var activeDialog by rememberSaveable { mutableStateOf<ActiveSettingsDialog?>(null) }
 
-    val wallpaperPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri: Uri? ->
+    val openWallpaperSource = rememberImageSourcePicker { uris: List<Uri> ->
+        val uri = uris.firstOrNull()
         if (uri != null) {
             scope.launch {
                 val ok = settingsManager.saveHomeWallpaperFromUri(uri)
@@ -164,7 +164,7 @@ fun SettingsScreen(
                 if (snapRes.isSuccess) {
                     val writeRes = FinanceExportHelper.exportBackupJson(context, uri, snapRes.getOrThrow())
                     onShowMessage(
-                        if (writeRes.isSuccess) "Backup data GATE berhasil disimpan offline."
+                        if (writeRes.isSuccess) "Backup data GATE berhasil disimpan."
                         else writeRes.exceptionOrNull()?.localizedMessage ?: "Gagal menyimpan file backup."
                     )
                 } else {
@@ -202,8 +202,7 @@ fun SettingsScreen(
     ) {
         GateEmeraldTopHeader(
             title = "Pengaturan",
-            subtitle = "Tema, tampilan, keamanan & backup offline",
-            badgeText = "Offline",
+            subtitle = "Tema, tampilan, keamanan & backup",
             navigationIcon = {
                 IconButton(
                     onClick = onBack,
@@ -352,7 +351,7 @@ fun SettingsScreen(
                     SettingsMenuRow(
                         icon = Icons.Outlined.Storage,
                         title = "Backup & Restore",
-                        subtitle = "Simpan dan pulihkan data secara offline",
+                        subtitle = "Simpan dan pulihkan data",
                         trailingBadge = null,
                         onClick = { activeDialog = ActiveSettingsDialog.BACKUP_RESTORE },
                         modifier = Modifier.testTag("settings_item_backup")
@@ -404,12 +403,6 @@ fun SettingsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "GATE 100% Offline • Tanpa Internet & Server",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.textSecondary
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
                         text = "Seluruh pengaturan & database tersimpan aman di perangkat ini.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary.copy(alpha = 0.8f)
@@ -436,9 +429,7 @@ fun SettingsScreen(
             WallpaperSettingsDialog(
                 customWallpaperBitmap = customWallpaperBitmap,
                 onPickFromGallery = {
-                    wallpaperPickerLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
+                    openWallpaperSource()
                 },
                 onResetDefault = {
                     settingsManager.resetHomeWallpaper()
@@ -698,7 +689,7 @@ private fun WallpaperSettingsDialog(
                 }
 
                 Text(
-                    text = "Pilih foto dari galeri HP sebagai latar banner Beranda. Foto disimpan offline di perangkat.",
+                    text = "Pilih foto dari galeri HP sebagai latar banner Beranda. Foto disimpan di perangkat.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
@@ -995,9 +986,8 @@ private fun AdminProfileEditorDialog(
     var confirmPassword by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    val avatarPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri: Uri? ->
+    val openAvatarSource = rememberImageSourcePicker { uris: List<Uri> ->
+        val uri = uris.firstOrNull()
         if (uri != null) {
             scope.launch {
                 val encoded = PhotoEncodingHelper.encodeUriToBase64(context, uri)
@@ -1071,9 +1061,7 @@ private fun AdminProfileEditorDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(
                             onClick = {
-                                avatarPicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
+                                openAvatarSource()
                             },
                             shape = RoundedCornerShape(10.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
@@ -1272,7 +1260,7 @@ private fun BackupRestoreDialog(
         containerColor = colors.surface,
         title = {
             Text(
-                text = "Backup & Restore Offline",
+                text = "Backup & Restore",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = colors.textPrimary
             )
@@ -1280,7 +1268,7 @@ private fun BackupRestoreDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Simpan seluruh database bengkel sebagai file .json di penyimpanan HP, atau pulihkan data dari file backup kapan saja tanpa internet.",
+                    text = "Simpan seluruh database bengkel sebagai file .json di penyimpanan HP, atau pulihkan data dari file backup kapan saja.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
@@ -1373,7 +1361,7 @@ private fun AboutGateDialog(onDismiss: () -> Unit) {
             "Stok Bahan & Peringatan Menipis",
             "Upah Pegawai, Borongan & Kasbon",
             "Keuangan, Arus Kas, Laba Rugi & Ekspor PDF/Excel",
-            "Backup & Restore Offline + Kunci PIN/Biometrik"
+            "Backup & Restore + Kunci PIN/Biometrik"
         )
     }
 
@@ -1419,7 +1407,7 @@ private fun AboutGateDialog(onDismiss: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Aplikasi manajemen bengkel & lapangan Folding Gate yang berjalan 100% offline tanpa memerlukan internet, server, atau login online.",
+                    text = "Aplikasi manajemen bengkel & lapangan Folding Gate untuk mengelola order, stok, upah, dan keuangan.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )

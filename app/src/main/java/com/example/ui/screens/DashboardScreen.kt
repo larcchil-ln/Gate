@@ -309,7 +309,7 @@ fun DashboardScreen(
                                     }
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "Pantau order bengkel, stok bahan, upah pegawai, dan kas harian secara offline.",
+                                        text = "Pantau order bengkel, stok bahan, upah pegawai, dan kas harian.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = GateWhite.copy(alpha = 0.86f),
                                         maxLines = 1,

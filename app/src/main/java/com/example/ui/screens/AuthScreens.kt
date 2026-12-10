@@ -232,7 +232,7 @@ fun AdminRegistrationScreen(
                         color = GateWhite
                     )
                     Text(
-                        text = "Satu akun Admin utama • 100% tersimpan lokal",
+                        text = "Satu akun Admin utama",
                         style = MaterialTheme.typography.bodySmall,
                         color = GateWhite.copy(alpha = 0.84f)
                     )
@@ -568,7 +568,7 @@ fun AdminRegistrationScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Akun Admin berhasil dibuat secara offline. Simpan kode cadangan ini untuk memulihkan akses jika sewaktu-waktu lupa password atau PIN:",
+                        text = "Akun Admin berhasil dibuat. Simpan kode cadangan ini untuk memulihkan akses jika sewaktu-waktu lupa password atau PIN:",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -791,7 +791,7 @@ fun GateLoginScreen(
                     color = GateWhite
                 )
                 Text(
-                    text = "Management Folding Gate • 100% Offline",
+                    text = "Management Folding Gate",
                     style = MaterialTheme.typography.bodySmall,
                     color = GateWhite.copy(alpha = 0.82f)
                 )
@@ -849,17 +849,7 @@ fun GateLoginScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Surface(
-                            color = colors.emeraldSoft,
-                            shape = RoundedCornerShape(99.dp)
-                        ) {
-                            Text(
-                                text = "Offline",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = colors.accentGreen,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                            )
-                        }
+                        
                     }
 
                     // Auth Method Tabs: Password vs PIN
@@ -1206,7 +1196,7 @@ private fun LocalAccessRecoveryDialog(
             ) {
                 if (!isVerified) {
                     Text(
-                        text = "Verifikasi identitas Admin secara offline menggunakan pertanyaan keamanan, kode pemulihan, atau biometrik perangkat.",
+                        text = "Verifikasi identitas Admin menggunakan pertanyaan keamanan, kode pemulihan, atau biometrik perangkat.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )

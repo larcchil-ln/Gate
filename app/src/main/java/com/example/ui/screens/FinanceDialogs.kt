@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import com.example.ui.components.rememberImageSourcePicker
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -134,9 +135,8 @@ fun AddEditFinanceDialog(
     val isMaterialCategory = selectedCategory == FinanceCategory.PEMBELIAN_BAHAN ||
         selectedCategory == FinanceCategory.PENJUALAN_BAHAN
 
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri: Uri? ->
+    val openPhotoSource = rememberImageSourcePicker { uris: List<Uri> ->
+        val uri = uris.firstOrNull()
         if (uri != null) {
             isEncodingPhoto = true
             scope.launch {
@@ -378,9 +378,7 @@ fun AddEditFinanceDialog(
                 }
                 OutlinedButton(
                     onClick = {
-                        photoPicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
+                        openPhotoSource()
                     },
                     enabled = !isEncodingPhoto,
                     modifier = Modifier.fillMaxWidth().testTag("pick_finance_photo_button")
@@ -633,7 +631,7 @@ fun FinanceBackupDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "File backup (.json) menyimpan seluruh data offline: Pegawai, Order & Survei, Laporan Progres, Stok Bahan, Upah & Kasbon, serta seluruh Transaksi Keuangan.",
+                    text = "File backup (.json) menyimpan seluruh data: Pegawai, Order & Survei, Laporan Progres, Stok Bahan, Upah & Kasbon, serta seluruh Transaksi Keuangan.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textPrimary
                 )

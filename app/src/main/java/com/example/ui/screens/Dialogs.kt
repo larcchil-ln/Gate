@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import com.example.ui.components.rememberImageSourcePicker
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -493,8 +494,8 @@ fun EditSurveyDialog(
     val liveWidth = widthText.replace(",", ".").toDoubleOrNull() ?: order.widthCm
     val liveHeight = heightText.replace(",", ".").toDoubleOrNull() ?: order.heightCm
 
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM)
+    val openPhotoSource = rememberImageSourcePicker(
+        maxItems = PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             isEncodingPhoto = true
@@ -606,9 +607,7 @@ fun EditSurveyDialog(
                 )
                 OutlinedButton(
                     onClick = {
-                        photoPicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
+                        openPhotoSource()
                     },
                     enabled = !isEncodingPhoto && photoList.size < PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM,
                     modifier = Modifier.fillMaxWidth().testTag("pick_survey_photo_button")
@@ -674,8 +673,8 @@ fun AddProgressReportDialog(
     var errorText by remember { mutableStateOf<String?>(null) }
     var showInlineAddWorker by remember { mutableStateOf(false) }
 
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM)
+    val openPhotoSource = rememberImageSourcePicker(
+        maxItems = PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             isEncodingPhoto = true
@@ -763,9 +762,7 @@ fun AddProgressReportDialog(
                 )
                 OutlinedButton(
                     onClick = {
-                        photoPicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
+                        openPhotoSource()
                     },
                     enabled = !isEncodingPhoto && photoList.size < PhotoEncodingHelper.MAX_PHOTOS_PER_ITEM,
                     modifier = Modifier.fillMaxWidth().testTag("pick_progress_photo_button")

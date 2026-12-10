@@ -174,7 +174,7 @@ fun AppLockScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Management Folding Gate • Offline",
+                    text = "Management Folding Gate",
                     style = MaterialTheme.typography.bodySmall,
                     color = GateWhite.copy(alpha = 0.8f)
                 )

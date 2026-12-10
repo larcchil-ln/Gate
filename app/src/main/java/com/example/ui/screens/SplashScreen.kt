@@ -243,7 +243,7 @@ fun GateSplashScreen(onFinished: () -> Unit) {
                 )
             }
             Text(
-                text = "Menyiapkan sistem offline bengkel...",
+                text = "Menyiapkan sistem bengkel...",
                 style = MaterialTheme.typography.labelSmall,
                 color = GateWhite.copy(alpha = 0.68f)
             )

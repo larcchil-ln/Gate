@@ -166,8 +166,8 @@ fun FinanceScreen(
     var preselectedOrderId by remember { mutableStateOf<String?>(null) }
     var deletingTx by remember { mutableStateOf<FinanceTransaction?>(null) }
     var previewPhotoTx by remember { mutableStateOf<FinanceTransaction?>(null) }
-    var showPinDialog by remember { mutableStateOf(false) }
-    var showBackupDialog by remember { mutableStateOf(false) }
+    var showPinDialog by rememberSaveable { mutableStateOf(false) }
+    var showBackupDialog by rememberSaveable { mutableStateOf(false) }
 
     // Transaction filters
     var txSearch by rememberSaveable { mutableStateOf("") }
@@ -175,7 +175,7 @@ fun FinanceScreen(
     var txCategoryFilter by remember { mutableStateOf<FinanceCategory?>(null) }
 
     // Report period filters
-    var reportPeriod by remember { mutableStateOf(ReportPeriod.BULANAN) }
+    var reportPeriod by rememberSaveable { mutableStateOf(ReportPeriod.BULANAN) }
     var reportOffset by rememberSaveable { mutableIntStateOf(0) }
 
     val (periodLabel, periodTransactions) = remember(data.financeTransactions, reportPeriod, reportOffset) {
@@ -1681,7 +1681,7 @@ private fun FinanceReportsTab(
             GateCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Ekspor Laporan Offline",
+                        text = "Ekspor Laporan",
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary
                     )

@@ -119,10 +119,10 @@ fun GateOnboardingScreen(
                 secondaryIcon = Icons.Rounded.Payments
             ),
             OnboardingPage(
-                badge = "Keuangan & 100% Offline",
+                badge = "Keuangan",
                 title = "Laporan Laba Rugi Aman di Perangkat",
-                description = "Pantau arus kas harian, ekspor PDF & Excel profesional, serta backup data offline tanpa memerlukan internet atau server.",
-                highlights = listOf("Ekspor PDF & Excel", "Privasi offline dengan PIN & Biometrik"),
+                description = "Pantau arus kas harian, ekspor PDF & Excel profesional, serta backup data dengan aman.",
+                highlights = listOf("Ekspor PDF & Excel", "Privasi dengan PIN & Biometrik"),
                 primaryIcon = Icons.Rounded.AccountBalanceWallet,
                 secondaryIcon = Icons.Rounded.Shield
             )
