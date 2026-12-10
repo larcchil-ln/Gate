@@ -1,0 +1,279 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStage(stage) {
+      return stage in ['SURVEI', 'POTONG', 'LAS', 'PASANG', 'SELESAI'];
+    }
+
+    function isValidWorkerRole(role) {
+      return role in ['SURVEI', 'POTONG', 'LAS', 'PASANG', 'MANDOR'];
+    }
+
+    function isValidPayScheme(scheme) {
+      return scheme in ['HARIAN', 'BORONGAN'];
+    }
+
+    function isValidMaterialCategory(category) {
+      return category in ['BESI_HOLLOW', 'REL', 'RODA', 'CAT', 'DAUN_PLAT', 'KUNCI_AKSESORIS', 'LAINNYA'];
+    }
+
+    function isValidPayrollType(entryType) {
+      return entryType in ['UPAH_HARIAN', 'UPAH_BORONGAN', 'KASBON', 'BAYAR_KASBON'];
+    }
+
+    // --- Validation Helpers (Anti-Update-Gap Blueprints) ---
+
+    function isValidWorker(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.role is string && isValidWorkerRole(data.role) &&
+             data.phone is string && data.phone.size() <= 25 &&
+             data.payScheme is string && isValidPayScheme(data.payScheme) &&
+             data.baseRate is int && data.baseRate >= 0 && data.baseRate <= 100000000 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkOrder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.orderCode is string && data.orderCode.size() >= 1 && data.orderCode.size() <= 24 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.customerPhone is string && data.customerPhone.size() <= 25 &&
+             data.address is string && data.address.size() >= 1 && data.address.size() <= 200 &&
+             data.stage is string && isValidStage(data.stage) &&
+             data.assigneeId is string && data.assigneeId.size() <= 128 &&
+             data.assigneeName is string && data.assigneeName.size() >= 1 && data.assigneeName.size() <= 60 &&
+             data.targetDate is string && data.targetDate.size() <= 30 &&
+             data.widthCm is number && data.widthCm >= 0 && data.widthCm <= 5000 &&
+             data.heightCm is number && data.heightCm >= 0 && data.heightCm <= 2000 &&
+             data.gateModel is string && data.gateModel.size() >= 1 && data.gateModel.size() <= 80 &&
+             data.railType is string && data.railType.size() >= 1 && data.railType.size() <= 50 &&
+             data.openingSide is string && data.openingSide.size() >= 1 && data.openingSide.size() <= 50 &&
+             data.surveyNotes is string && data.surveyNotes.size() <= 500 &&
+             data.latestProgressNote is string && data.latestProgressNote.size() <= 300 &&
+             (!('locationPhotoBase64' in data) || (data.locationPhotoBase64 is string && data.locationPhotoBase64.size() <= 120000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProgressReport(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.orderId is string && isValidId(data.orderId) &&
+             data.orderTitle is string && data.orderTitle.size() >= 1 && data.orderTitle.size() <= 80 &&
+             data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 60 &&
+             data.stage is string && isValidStage(data.stage) &&
+             data.note is string && data.note.size() >= 1 && data.note.size() <= 500 &&
+             (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 120000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMaterial(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.category is string && isValidMaterialCategory(data.category) &&
+             data.quantity is number && data.quantity >= 0 && data.quantity <= 1000000 &&
+             data.minThreshold is number && data.minThreshold >= 0 && data.minThreshold <= 100000 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24 &&
+             data.storageLocation is string && data.storageLocation.size() <= 60 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPayrollEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.workerId is string && isValidId(data.workerId) &&
+             data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 60 &&
+             data.entryType is string && isValidPayrollType(data.entryType) &&
+             data.amount is int && data.amount > 0 && data.amount <= 1000000000 &&
+             data.quantityLabel is string && data.quantityLabel.size() <= 60 &&
+             data.orderRefTitle is string && data.orderRefTitle.size() <= 80 &&
+             data.note is string && data.note.size() <= 300 &&
+             data.settled is bool &&
+             data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 30 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User-Scoped Workshop Collections ---
+
+    match /users/{userId} {
+      // Workers Roster
+      match /workers/{workerId} {
+        allow get: if isOwner(userId) && isValidId(workerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(workerId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'role', 'phone', 'payScheme', 'baseRate', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'role', 'phone', 'payScheme', 'baseRate', 'active', 'createdAt', 'updatedAt']) &&
+                         isValidWorker(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(workerId) &&
+                         isValidWorker(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'phone', 'payScheme', 'baseRate', 'active', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(workerId);
+      }
+
+      // Work Orders & Survey Measurements
+      match /workOrders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'orderCode', 'customerName', 'customerPhone', 'address',
+                           'stage', 'assigneeId', 'assigneeName', 'targetDate',
+                           'widthCm', 'heightCm', 'gateModel', 'railType', 'openingSide',
+                           'surveyNotes', 'latestProgressNote', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'orderCode', 'customerName', 'customerPhone', 'address',
+                           'stage', 'assigneeId', 'assigneeName', 'targetDate',
+                           'widthCm', 'heightCm', 'gateModel', 'railType', 'openingSide',
+                           'surveyNotes', 'locationPhotoBase64', 'latestProgressNote', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWorkOrder(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         isValidWorkOrder(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().stage != 'SELESAI' && (
+                           // Action 1: Update survey measurements & site photo
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'widthCm', 'heightCm', 'gateModel', 'railType', 'openingSide',
+                             'surveyNotes', 'locationPhotoBase64', 'updatedAt'
+                           ]) ||
+                           // Action 2: Advance stage / update progress summary
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'stage', 'latestProgressNote', 'updatedAt'
+                           ]) ||
+                           // Action 3: Full order details edit (before completion)
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'orderCode', 'customerName', 'customerPhone', 'address',
+                             'stage', 'assigneeId', 'assigneeName', 'targetDate',
+                             'widthCm', 'heightCm', 'gateModel', 'railType', 'openingSide',
+                             'surveyNotes', 'locationPhotoBase64', 'latestProgressNote', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(orderId);
+      }
+
+      // Progress Reports & Work Photos
+      match /progressReports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(reportId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         incoming().keys().hasAll(['userId', 'orderId', 'orderTitle', 'workerName', 'stage', 'note', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'orderId', 'orderTitle', 'workerName', 'stage', 'note', 'photoBase64', 'createdAt', 'updatedAt']) &&
+                         isValidProgressReport(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/workOrders/$(incoming().orderId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         isValidProgressReport(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().orderId == existing().orderId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['orderTitle', 'workerName', 'stage', 'note', 'photoBase64', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(reportId);
+      }
+
+      // Material Inventory
+      match /materials/{materialId} {
+        allow get: if isOwner(userId) && isValidId(materialId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(materialId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'quantity', 'minThreshold', 'unit', 'storageLocation', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'category', 'quantity', 'minThreshold', 'unit', 'storageLocation', 'createdAt', 'updatedAt']) &&
+                         isValidMaterial(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(materialId) &&
+                         isValidMaterial(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action 1: Quick stock +/- adjustment
+                           incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'updatedAt']) ||
+                           // Action 2: Full material specification edit
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'quantity', 'minThreshold', 'unit', 'storageLocation', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(materialId);
+      }
+
+      // Payroll (Harian, Borongan) & Kasbon Ledger
+      match /payrollEntries/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll(['userId', 'workerId', 'workerName', 'entryType', 'amount', 'quantityLabel', 'orderRefTitle', 'note', 'settled', 'dateLabel', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'workerId', 'workerName', 'entryType', 'amount', 'quantityLabel', 'orderRefTitle', 'note', 'settled', 'dateLabel', 'createdAt', 'updatedAt']) &&
+                         isValidPayrollEntry(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/workers/$(incoming().workerId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidPayrollEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().workerId == existing().workerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().settled == false && (
+                           // Action 1: Mark wage / kasbon as settled (Lunas)
+                           incoming().diff(existing()).affectedKeys().hasOnly(['settled', 'updatedAt']) ||
+                           // Action 2: Edit unsettled entry details
+                           incoming().diff(existing()).affectedKeys().hasOnly(['workerName', 'entryType', 'amount', 'quantityLabel', 'orderRefTitle', 'note', 'settled', 'dateLabel', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+  }
+}

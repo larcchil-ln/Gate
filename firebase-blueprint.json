@@ -1,0 +1,333 @@
+{
+  "entities": {
+    "Worker": {
+      "title": "Worker",
+      "description": "Workshop or field employee for Folding Gate operations",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated workspace owner UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Worker full name"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["SURVEI", "POTONG", "LAS", "PASANG", "MANDOR"],
+          "description": "Primary workshop or field role"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Worker phone or WhatsApp number"
+        },
+        "payScheme": {
+          "type": "string",
+          "enum": ["HARIAN", "BORONGAN"],
+          "description": "Wage calculation scheme"
+        },
+        "baseRate": {
+          "type": "integer",
+          "description": "Default daily or piece-work rate in IDR"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the worker is currently active"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on last update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "name", "role", "phone", "payScheme", "baseRate", "active", "createdAt", "updatedAt"]
+    },
+    "WorkOrder": {
+      "title": "WorkOrder",
+      "description": "Folding gate fabrication and installation job order with survey measurements",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated workspace owner UID"
+        },
+        "orderCode": {
+          "type": "string",
+          "description": "Short work order code such as FG-001"
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer or project name"
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer contact number"
+        },
+        "address": {
+          "type": "string",
+          "description": "Site installation address"
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["SURVEI", "POTONG", "LAS", "PASANG", "SELESAI"],
+          "description": "Current workflow stage"
+        },
+        "assigneeId": {
+          "type": "string",
+          "description": "Assigned worker document ID or empty string"
+        },
+        "assigneeName": {
+          "type": "string",
+          "description": "Assigned worker display name"
+        },
+        "targetDate": {
+          "type": "string",
+          "description": "Target completion or visit date label"
+        },
+        "widthCm": {
+          "type": "number",
+          "description": "Measured gate opening width in centimeters"
+        },
+        "heightCm": {
+          "type": "number",
+          "description": "Measured gate opening height in centimeters"
+        },
+        "gateModel": {
+          "type": "string",
+          "description": "Folding gate model and slat thickness specification"
+        },
+        "railType": {
+          "type": "string",
+          "description": "Bottom or top rail specification"
+        },
+        "openingSide": {
+          "type": "string",
+          "description": "Door folding direction (Kiri, Kanan, Tengah)"
+        },
+        "surveyNotes": {
+          "type": "string",
+          "description": "Field survey technical notes for workshop team"
+        },
+        "locationPhotoBase64": {
+          "type": "string",
+          "description": "Optional compressed JPEG base64 thumbnail of survey site"
+        },
+        "latestProgressNote": {
+          "type": "string",
+          "description": "Latest progress update summary"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on last update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "orderCode",
+        "customerName",
+        "customerPhone",
+        "address",
+        "stage",
+        "assigneeId",
+        "assigneeName",
+        "targetDate",
+        "widthCm",
+        "heightCm",
+        "gateModel",
+        "railType",
+        "openingSide",
+        "surveyNotes",
+        "latestProgressNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProgressReport": {
+      "title": "ProgressReport",
+      "description": "Chronological progress log with optional work or installation photo",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated workspace owner UID"
+        },
+        "orderId": {
+          "type": "string",
+          "description": "Parent WorkOrder document ID"
+        },
+        "orderTitle": {
+          "type": "string",
+          "description": "Customer or order title snapshot"
+        },
+        "workerName": {
+          "type": "string",
+          "description": "Reporting employee name"
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["SURVEI", "POTONG", "LAS", "PASANG", "SELESAI"],
+          "description": "Stage reported in this update"
+        },
+        "note": {
+          "type": "string",
+          "description": "Work progress notes"
+        },
+        "photoBase64": {
+          "type": "string",
+          "description": "Optional compressed JPEG base64 photo of work or installation"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on last update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "orderId", "orderTitle", "workerName", "stage", "note", "createdAt", "updatedAt"]
+    },
+    "MaterialItem": {
+      "title": "MaterialItem",
+      "description": "Workshop raw material inventory item with low-stock threshold",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated workspace owner UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Material name and specification"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["BESI_HOLLOW", "REL", "RODA", "CAT", "DAUN_PLAT", "KUNCI_AKSESORIS", "LAINNYA"],
+          "description": "Material category"
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Current stock quantity"
+        },
+        "minThreshold": {
+          "type": "number",
+          "description": "Minimum stock threshold before low-stock alert triggers"
+        },
+        "unit": {
+          "type": "string",
+          "description": "Measurement unit such as batang, pcs, kaleng, meter"
+        },
+        "storageLocation": {
+          "type": "string",
+          "description": "Rack or workshop storage location"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on last update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "name", "category", "quantity", "minThreshold", "unit", "storageLocation", "createdAt", "updatedAt"]
+    },
+    "PayrollEntry": {
+      "title": "PayrollEntry",
+      "description": "Daily wage, piece-work (borongan), or cash advance (kasbon) ledger record",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated workspace owner UID"
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Worker document ID"
+        },
+        "workerName": {
+          "type": "string",
+          "description": "Worker display name"
+        },
+        "entryType": {
+          "type": "string",
+          "enum": ["UPAH_HARIAN", "UPAH_BORONGAN", "KASBON", "BAYAR_KASBON"],
+          "description": "Ledger entry type"
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Amount in IDR"
+        },
+        "quantityLabel": {
+          "type": "string",
+          "description": "Calculation breakdown label such as 5 hari x Rp 150.000"
+        },
+        "orderRefTitle": {
+          "type": "string",
+          "description": "Optional related work order label"
+        },
+        "note": {
+          "type": "string",
+          "description": "Additional wage or kasbon note"
+        },
+        "settled": {
+          "type": "boolean",
+          "description": "Whether the entry has been paid/settled"
+        },
+        "dateLabel": {
+          "type": "string",
+          "description": "Display date label"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on last update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "workerId", "workerName", "entryType", "amount", "quantityLabel", "orderRefTitle", "note", "settled", "dateLabel", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/workers/{workerId}": {
+      "schema": { "$ref": "#/entities/Worker" },
+      "description": "Workshop and field employee roster owned by authenticated user"
+    },
+    "/users/{userId}/workOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/WorkOrder" },
+      "description": "Folding gate work orders and survey measurements owned by authenticated user"
+    },
+    "/users/{userId}/progressReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ProgressReport" },
+      "description": "Work progress reports and photos linked to work orders"
+    },
+    "/users/{userId}/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/MaterialItem" },
+      "description": "Workshop material inventory items and low-stock thresholds"
+    },
+    "/users/{userId}/payrollEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/PayrollEntry" },
+      "description": "Daily/borongan wages and kasbon records linked to workers"
+    }
+  }
+}

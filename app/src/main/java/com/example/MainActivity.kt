@@ -1,0 +1,345 @@
+package com.example
+
+import android.app.Application
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.data.GateDatabase
+import com.example.data.GateRepository
+import com.example.ui.screens.CreateEditOrderDialog
+import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.OrderDetailScreen
+import com.example.ui.screens.OrdersScreen
+import com.example.ui.screens.PayrollScreen
+import com.example.ui.screens.StockScreen
+import com.example.ui.theme.GateTheme
+import com.example.viewmodel.GateViewModel
+
+const val ROUTE_HOME = "home"
+const val ROUTE_ORDERS = "orders"
+const val ROUTE_STOCK = "stock"
+const val ROUTE_PAYROLL = "payroll"
+const val ROUTE_ORDER_DETAIL = "order_detail/{orderId}"
+
+private data class GateNavDestination(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
+
+private val topLevelDestinations = listOf(
+    GateNavDestination(ROUTE_HOME, "Beranda", Icons.Filled.Home, Icons.Outlined.Home),
+    GateNavDestination(ROUTE_ORDERS, "Order", Icons.Filled.Build, Icons.Outlined.Build),
+    GateNavDestination(ROUTE_STOCK, "Stok", Icons.Filled.Inventory2, Icons.Outlined.Inventory2),
+    GateNavDestination(ROUTE_PAYROLL, "Upah", Icons.Filled.Payments, Icons.Outlined.Payments)
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            GateTheme {
+                GateOfflineShell()
+            }
+        }
+    }
+}
+
+@Composable
+fun GateOfflineShell() {
+    val viewModel: GateViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) as Application
+                val dao = GateDatabase.getInstance(app).gateDao()
+                GateViewModel(GateRepository(dao))
+            }
+        }
+    )
+
+    val data by viewModel.workspaceState.collectAsStateWithLifecycle()
+    val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
+    val isMutating by viewModel.isMutating.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.orderSearchQuery.collectAsStateWithLifecycle()
+    val selectedStage by viewModel.selectedStageFilter.collectAsStateWithLifecycle()
+    val selectedWorkerId by viewModel.selectedWorkerFilterId.collectAsStateWithLifecycle()
+    val selectedCategory by viewModel.selectedMaterialCategory.collectAsStateWithLifecycle()
+    val selectedPayrollWorkerId by viewModel.selectedPayrollWorkerId.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    var showCreateOrderDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(statusMessage) {
+        val msg = statusMessage
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearStatusMessage()
+        }
+    }
+
+    val lowStockCount = data.lowStockMaterials.size
+    val isTopLevelRoute = topLevelDestinations.any { it.route == currentRoute }
+
+    val navigateTopLevel: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useNavRail = maxWidth >= 700.dp
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (useNavRail && isTopLevelRoute) {
+                NavigationRail(modifier = Modifier.fillMaxHeight()) {
+                    Spacer(Modifier.height(12.dp))
+                    topLevelDestinations.forEach { dest ->
+                        val selected = currentRoute == dest.route
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = { navigateTopLevel(dest.route) },
+                            icon = {
+                                NavIconWithBadge(
+                                    dest = dest,
+                                    selected = selected,
+                                    lowStockCount = lowStockCount
+                                )
+                            },
+                            label = { Text(dest.label) },
+                            modifier = Modifier.testTag("nav_${dest.route}")
+                        )
+                    }
+                }
+            }
+
+            Scaffold(
+                modifier = Modifier.weight(1f),
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                bottomBar = {
+                    if (!useNavRail && isTopLevelRoute) {
+                        NavigationBar {
+                            topLevelDestinations.forEach { dest ->
+                                val selected = currentRoute == dest.route
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateTopLevel(dest.route) },
+                                    icon = {
+                                        NavIconWithBadge(
+                                            dest = dest,
+                                            selected = selected,
+                                            lowStockCount = lowStockCount
+                                        )
+                                    },
+                                    label = { Text(dest.label) },
+                                    modifier = Modifier.testTag("nav_${dest.route}")
+                                )
+                            }
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = ROUTE_HOME,
+                        modifier = Modifier.widthIn(max = 900.dp).fillMaxSize()
+                    ) {
+                        composable(ROUTE_HOME) {
+                            DashboardScreen(
+                                data = data,
+                                isMutating = isMutating,
+                                onOpenOrderDetail = { orderId ->
+                                    navController.navigate("order_detail/$orderId")
+                                },
+                                onNavigateToOrders = { navigateTopLevel(ROUTE_ORDERS) },
+                                onNavigateToStock = { navigateTopLevel(ROUTE_STOCK) },
+                                onNavigateToPayroll = { navigateTopLevel(ROUTE_PAYROLL) },
+                                onCreateOrderClick = { showCreateOrderDialog = true },
+                                onSeedSampleData = { viewModel.seedStarterData() }
+                            )
+                        }
+
+                        composable(ROUTE_ORDERS) {
+                            OrdersScreen(
+                                orders = data.workOrders,
+                                workers = data.workers,
+                                searchQuery = searchQuery,
+                                selectedStage = selectedStage,
+                                selectedWorkerId = selectedWorkerId,
+                                onSearchChange = viewModel::setOrderSearchQuery,
+                                onStageSelect = viewModel::setStageFilter,
+                                onWorkerSelect = viewModel::setWorkerFilter,
+                                onOpenOrderDetail = { orderId ->
+                                    navController.navigate("order_detail/$orderId")
+                                },
+                                onCreateOrderClick = { showCreateOrderDialog = true }
+                            )
+                        }
+
+                        composable(ROUTE_STOCK) {
+                            StockScreen(
+                                materials = data.materials,
+                                selectedCategory = selectedCategory,
+                                onSelectCategory = viewModel::setMaterialCategory,
+                                onAdjustQuantity = viewModel::adjustMaterialQuantity,
+                                onSaveMaterial = { item -> viewModel.saveMaterial(item) },
+                                onDeleteMaterial = viewModel::deleteMaterial
+                            )
+                        }
+
+                        composable(ROUTE_PAYROLL) {
+                            PayrollScreen(
+                                workers = data.workers,
+                                summaries = data.workerPayrollSummaries,
+                                entries = data.payrollEntries,
+                                orders = data.workOrders,
+                                selectedWorkerId = selectedPayrollWorkerId,
+                                onSelectWorker = viewModel::setPayrollWorkerFilter,
+                                onSaveWorker = { worker -> viewModel.saveWorker(worker) },
+                                onDeleteWorker = viewModel::deleteWorker,
+                                onAddPayrollEntry = { entry -> viewModel.addPayrollEntry(entry) },
+                                onSettleEntry = viewModel::settlePayrollEntry,
+                                onDeleteEntry = viewModel::deletePayrollEntry
+                            )
+                        }
+
+                        composable(
+                            route = ROUTE_ORDER_DETAIL,
+                            arguments = listOf(navArgument("orderId") { type = NavType.StringType })
+                        ) { entry ->
+                            val orderId = entry.arguments?.getString("orderId").orEmpty()
+                            val order = data.workOrders.firstOrNull { it.id == orderId }
+                            val orderReports = data.progressReports.filter { it.orderId == orderId }
+                            OrderDetailScreen(
+                                order = order,
+                                reports = orderReports,
+                                workers = data.workers,
+                                onBack = { navController.popBackStack() },
+                                onUpdateOrder = { updated -> viewModel.updateWorkOrder(updated) },
+                                onUpdateSurvey = { targetOrder, w, h, model, rail, side, notes, photo ->
+                                    viewModel.updateSurveyMeasurements(
+                                        targetOrder, w, h, model, rail, side, notes, photo
+                                    )
+                                },
+                                onSubmitProgress = { targetOrder, stage, workerName, note, photo ->
+                                    viewModel.submitProgressReport(
+                                        targetOrder, stage, workerName, note, photo
+                                    )
+                                },
+                                onDeleteOrder = { id ->
+                                    viewModel.deleteWorkOrder(id) {
+                                        navController.popBackStack()
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    if (showCreateOrderDialog) {
+                        CreateEditOrderDialog(
+                            workers = data.workers,
+                            onDismiss = { showCreateOrderDialog = false },
+                            onSave = { newOrder ->
+                                viewModel.createWorkOrder(newOrder) {
+                                    showCreateOrderDialog = false
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavIconWithBadge(
+    dest: GateNavDestination,
+    selected: Boolean,
+    lowStockCount: Int
+) {
+    val icon = if (selected) dest.selectedIcon else dest.unselectedIcon
+    if (dest.route == ROUTE_STOCK && lowStockCount > 0) {
+        BadgedBox(
+            badge = {
+                Badge {
+                    Text(lowStockCount.toString())
+                }
+            }
+        ) {
+            Icon(icon, contentDescription = dest.label)
+        }
+    } else {
+        Icon(icon, contentDescription = dest.label)
+    }
+}

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">GATE</string>
+    <string name="app_subtitle">Manajemen Bengkel &amp; Lapangan Folding Gate</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_orders">Order</string>
+    <string name="nav_stock">Stok</string>
+    <string name="nav_payroll">Upah</string>
+</resources>

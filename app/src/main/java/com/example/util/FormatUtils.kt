@@ -1,0 +1,36 @@
+package com.example.util
+
+import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+object FormatUtils {
+    private val indonesiaLocale = Locale.forLanguageTag("id-ID")
+    private val currencyFormat = NumberFormat.getNumberInstance(indonesiaLocale)
+    private val shortDateFormat = SimpleDateFormat("dd MMM yyyy", indonesiaLocale)
+    private val dateTimeFormat = SimpleDateFormat("dd MMM, HH:mm", indonesiaLocale)
+
+    fun formatRupiah(amount: Long): String {
+        val prefix = if (amount < 0) "-Rp " else "Rp "
+        return prefix + currencyFormat.format(kotlin.math.abs(amount))
+    }
+
+    fun formatDimensionCm(widthCm: Double, heightCm: Double): String {
+        if (widthCm <= 0.0 && heightCm <= 0.0) return "Belum diukur"
+        val w = if (widthCm % 1.0 == 0.0) widthCm.toInt().toString() else String.format(Locale.US, "%.1f", widthCm)
+        val h = if (heightCm % 1.0 == 0.0) heightCm.toInt().toString() else String.format(Locale.US, "%.1f", heightCm)
+        return "$w × $h cm"
+    }
+
+    fun formatQuantity(value: Double): String {
+        return if (value % 1.0 == 0.0) value.toInt().toString() else String.format(Locale.US, "%.1f", value)
+    }
+
+    fun formatTodayLabel(): String = shortDateFormat.format(Date())
+
+    fun formatTimestamp(epochMillis: Long): String {
+        if (epochMillis <= 0L) return "Baru saja"
+        return dateTimeFormat.format(Date(epochMillis))
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "GATE",
+  "description": "Aplikasi operasional internal bengkel & tim lapangan Folding Gate: daftar tugas pegawai, laporan progres dengan foto, catatan ukuran survei, stok bahan menipis, serta rekap upah & kasbon.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
