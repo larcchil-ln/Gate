@@ -80,10 +80,12 @@ import com.example.data.GateDatabase
 import com.example.data.GateRepository
 import com.example.model.WorkOrder
 import com.example.ui.screens.AddProgressReportDialog
-import com.example.ui.screens.AppLockScreen
+import com.example.ui.screens.AdminRegistrationScreen
 import com.example.ui.screens.CreateEditOrderDialog
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.FinanceScreen
+import com.example.ui.screens.GateLoginScreen
+import com.example.ui.screens.GateOnboardingScreen
 import com.example.ui.screens.GateSplashScreen
 import com.example.ui.screens.OrderDetailScreen
 import com.example.ui.screens.OrdersScreen
@@ -144,11 +146,16 @@ class MainActivity : FragmentActivity() {
             val customWallpaperBitmap = remember(wallpaperRev) {
                 settingsManager.loadHomeWallpaperBitmap()
             }
+            var onboardingCompleted by rememberSaveable {
+                mutableStateOf(settingsManager.isOnboardingCompleted())
+            }
+            var adminRegistered by rememberSaveable {
+                mutableStateOf(settingsManager.isAdminRegistered())
+            }
             var appLockEnabled by rememberSaveable { mutableStateOf(settingsManager.isAppLockEnabled()) }
             var biometricEnabled by rememberSaveable { mutableStateOf(settingsManager.isBiometricEnabled()) }
-            var isAppUnlocked by rememberSaveable {
-                mutableStateOf(!(settingsManager.isAppLockEnabled() && settingsManager.hasPin()))
-            }
+            var isSessionAuthenticated by rememberSaveable { mutableStateOf(false) }
+            var pendingWelcomeMessage by rememberSaveable { mutableStateOf<String?>(null) }
             var showSplash by rememberSaveable { mutableStateOf(true) }
 
             LaunchedEffect(isOledDark) {
@@ -167,19 +174,45 @@ class MainActivity : FragmentActivity() {
                 Crossfade(
                     targetState = when {
                         showSplash -> 0
-                        appLockEnabled && settingsManager.hasPin() && !isAppUnlocked -> 1
-                        else -> 2
+                        !onboardingCompleted -> 1
+                        !adminRegistered -> 2
+                        !isSessionAuthenticated -> 3
+                        else -> 4
                     },
-                    animationSpec = tween(durationMillis = 280),
+                    animationSpec = tween(durationMillis = 300),
                     label = "gate_root_transition"
                 ) { stage ->
                     when (stage) {
                         0 -> GateSplashScreen(onFinished = { showSplash = false })
-                        1 -> AppLockScreen(
+                        1 -> GateOnboardingScreen(
+                            onFinished = {
+                                settingsManager.setOnboardingCompleted(true)
+                                onboardingCompleted = true
+                            }
+                        )
+                        2 -> AdminRegistrationScreen(
+                            settingsManager = settingsManager,
+                            onRegistrationComplete = { updatedProfile ->
+                                adminProfile = updatedProfile
+                                appLockEnabled = settingsManager.isAppLockEnabled()
+                                biometricEnabled = settingsManager.isBiometricEnabled()
+                                adminRegistered = true
+                            }
+                        )
+                        3 -> GateLoginScreen(
                             adminProfile = adminProfile,
                             biometricEnabled = biometricEnabled,
                             settingsManager = settingsManager,
-                            onUnlocked = { isAppUnlocked = true }
+                            onLoginSuccess = { welcomeMsg ->
+                                adminProfile = settingsManager.getAdminProfile()
+                                pendingWelcomeMessage = welcomeMsg
+                                isSessionAuthenticated = true
+                            },
+                            onProfileUpdated = {
+                                adminProfile = settingsManager.getAdminProfile()
+                                appLockEnabled = settingsManager.isAppLockEnabled()
+                                biometricEnabled = settingsManager.isBiometricEnabled()
+                            }
                         )
                         else -> GateOfflineShell(
                             themeMode = themeMode,
@@ -188,6 +221,8 @@ class MainActivity : FragmentActivity() {
                             appLockEnabled = appLockEnabled,
                             biometricEnabled = biometricEnabled,
                             settingsManager = settingsManager,
+                            welcomeMessage = pendingWelcomeMessage,
+                            onWelcomeShown = { pendingWelcomeMessage = null },
                             onThemeModeChange = { nextMode ->
                                 themeModeName = nextMode.name
                                 themePrefs.setThemeMode(nextMode)
@@ -203,9 +238,7 @@ class MainActivity : FragmentActivity() {
                                 adminProfile = settingsManager.getAdminProfile()
                             },
                             onLockNow = {
-                                if (settingsManager.isAppLockEnabled() && settingsManager.hasPin()) {
-                                    isAppUnlocked = false
-                                }
+                                isSessionAuthenticated = false
                             }
                         )
                     }
@@ -223,6 +256,8 @@ fun GateOfflineShell(
     appLockEnabled: Boolean,
     biometricEnabled: Boolean,
     settingsManager: GateLocalSettingsManager,
+    welcomeMessage: String?,
+    onWelcomeShown: () -> Unit,
     onThemeModeChange: (GateThemeMode) -> Unit,
     onWallpaperUpdated: () -> Unit,
     onAppLockStateChanged: (Boolean, Boolean) -> Unit,
@@ -255,6 +290,13 @@ fun GateOfflineShell(
 
     var showCreateOrderDialog by remember { mutableStateOf(false) }
     var quickProgressOrder by remember { mutableStateOf<WorkOrder?>(null) }
+
+    LaunchedEffect(welcomeMessage) {
+        if (!welcomeMessage.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(welcomeMessage)
+            onWelcomeShown()
+        }
+    }
 
     LaunchedEffect(statusMessage) {
         val msg = statusMessage

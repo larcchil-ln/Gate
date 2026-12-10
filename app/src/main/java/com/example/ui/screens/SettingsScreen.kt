@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -368,7 +369,7 @@ fun SettingsScreen(
                 }
             }
 
-            if (appLockEnabled) {
+            if (appLockEnabled || adminProfile.isRegistered) {
                 item {
                     OutlinedButton(
                         onClick = onLockNow,
@@ -387,7 +388,7 @@ fun SettingsScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Kunci Aplikasi Sekarang",
+                            text = if (adminProfile.isRegistered) "Keluar ke Layar Login" else "Kunci Aplikasi Sekarang",
                             color = colors.accentGreen,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                         )
@@ -909,8 +910,8 @@ private fun AppLockSettingsDialog(
                             }
                         }
                         Switch(
-                            checked = bioToggle && biometricAvailability == BiometricAvailability.AVAILABLE && lockToggle,
-                            enabled = lockToggle && biometricAvailability == BiometricAvailability.AVAILABLE,
+                            checked = bioToggle && biometricAvailability == BiometricAvailability.AVAILABLE,
+                            enabled = biometricAvailability == BiometricAvailability.AVAILABLE,
                             onCheckedChange = { bioToggle = it },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = GateCharcoal,
@@ -948,13 +949,14 @@ private fun AppLockSettingsDialog(
                         }
                     }
                     val finalLock = lockToggle && settingsManager.hasPin()
-                    val finalBio = finalLock && bioToggle && biometricAvailability == BiometricAvailability.AVAILABLE
+                    val finalBio = bioToggle && biometricAvailability == BiometricAvailability.AVAILABLE
                     settingsManager.setAppLockEnabled(finalLock)
                     settingsManager.setBiometricEnabled(finalBio)
                     val msg = when {
-                        finalLock && finalBio -> "Kunci aplikasi (PIN + Biometrik) diaktifkan."
-                        finalLock -> "Kunci aplikasi PIN diaktifkan."
-                        else -> "Kunci aplikasi dinonaktifkan."
+                        finalLock && finalBio -> "Kunci PIN & Biometrik aktif."
+                        finalLock -> "Kunci aplikasi PIN aktif."
+                        finalBio -> "Login Biometrik diaktifkan."
+                        else -> "Pengaturan kunci diperbarui."
                     }
                     onSaved(finalLock, finalBio, msg)
                 },
@@ -1168,6 +1170,45 @@ private fun AdminProfileEditorDialog(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+
+                var regeneratedCode by remember { mutableStateOf<String?>(null) }
+                HorizontalDivider(color = colors.outline.copy(alpha = 0.6f))
+                Text(
+                    text = "Pemulihan Akses Lokal",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textPrimary
+                )
+                OutlinedButton(
+                    onClick = {
+                        regeneratedCode = settingsManager.regenerateRecoveryCode()
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, tint = colors.accentGreen, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Buat Kode Pemulihan Baru", color = colors.accentGreen)
+                }
+                regeneratedCode?.let { code ->
+                    Surface(
+                        color = colors.emeraldSoft,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(
+                                text = "Kode Pemulihan Baru (Simpan Baik-Baik):",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                            Text(
+                                text = code,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.accentGreen
+                            )
+                        }
+                    }
                 }
 
                 if (!errorMsg.isNullOrBlank()) {
