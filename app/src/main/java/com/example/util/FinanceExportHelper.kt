@@ -281,7 +281,7 @@ object FinanceExportHelper {
                 y + 45f,
                 bannerSubPaint
             )
-            canvas.drawText("DATA LOKAL OFFLINE", margin + contentWidth - 14f, y + 26f, bannerBadgePaint)
+            canvas.drawText("DATA LOKAL", margin + contentWidth - 14f, y + 26f, bannerBadgePaint)
             y += 80f
 
             // 2. 4-Column KPI Summary Grid
