@@ -47,6 +47,7 @@ import com.example.model.WorkOrder
 import com.example.model.Worker
 import com.example.ui.components.Base64PhotoThumbnail
 import com.example.ui.components.EmptyWorkshopState
+import com.example.ui.components.MiniStageProgressBar
 import com.example.ui.components.StageBadge
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.util.FormatUtils
@@ -231,6 +232,8 @@ private fun WorkOrderCard(
                 StageBadge(stage = order.stageEnum)
             }
 
+            Spacer(Modifier.height(10.dp))
+            MiniStageProgressBar(currentStage = order.stageEnum)
             Spacer(Modifier.height(10.dp))
 
             Row(verticalAlignment = Alignment.Top) {

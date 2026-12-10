@@ -110,6 +110,31 @@ fun StageBadge(stage: OrderStage, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun MiniStageProgressBar(currentStage: OrderStage, modifier: Modifier = Modifier) {
+    val stages = OrderStage.entries
+    val activeColor = stageColor(currentStage)
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        stages.forEach { stage ->
+            val reached = stage.stepIndex <= currentStage.stepIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(
+                        if (reached) activeColor
+                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
+                    )
+            )
+        }
+    }
+}
+
+@Composable
 fun StagePipelineStepper(currentStage: OrderStage, modifier: Modifier = Modifier) {
     val stages = OrderStage.entries
     Row(

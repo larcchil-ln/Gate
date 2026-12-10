@@ -11,10 +11,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val GateLightColorScheme = lightColorScheme(
-    primary = SteelNavy,
+    primary = GateEmerald,
     onPrimary = Color.White,
-    primaryContainer = SteelBlueLight,
-    onPrimaryContainer = SteelNavyDark,
+    primaryContainer = GateEmeraldContainer,
+    onPrimaryContainer = GateEmeraldDark,
     secondary = SafetyAmber,
     onSecondary = Color.White,
     secondaryContainer = SafetyAmberLight,
@@ -37,10 +37,10 @@ private val GateLightColorScheme = lightColorScheme(
 )
 
 private val GateDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF93C5FD),
-    onPrimary = SteelNavyDark,
-    primaryContainer = SteelNavy,
-    onPrimaryContainer = Color(0xFFDBEAFE),
+    primary = GateBrightGreen,
+    onPrimary = GateObsidian,
+    primaryContainer = GateEmeraldDark,
+    onPrimaryContainer = GateEmeraldContainer,
     secondary = Color(0xFFFBBF24),
     onSecondary = Color(0xFF451A03),
     secondaryContainer = SafetyAmberDark,
@@ -63,10 +63,10 @@ private val GateDarkColorScheme = darkColorScheme(
 )
 
 val GateShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
 

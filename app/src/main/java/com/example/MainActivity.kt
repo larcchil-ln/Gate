@@ -5,6 +5,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -40,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,8 +64,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.data.GateDatabase
 import com.example.data.GateRepository
+import com.example.model.WorkOrder
+import com.example.ui.screens.AddProgressReportDialog
 import com.example.ui.screens.CreateEditOrderDialog
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.GateSplashScreen
 import com.example.ui.screens.OrderDetailScreen
 import com.example.ui.screens.OrdersScreen
 import com.example.ui.screens.PayrollScreen
@@ -95,7 +102,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             GateTheme {
-                GateOfflineShell()
+                var showSplash by rememberSaveable { mutableStateOf(true) }
+                Crossfade(
+                    targetState = showSplash,
+                    animationSpec = tween(durationMillis = 360),
+                    label = "gate_splash_transition"
+                ) { splashing ->
+                    if (splashing) {
+                        GateSplashScreen(onFinished = { showSplash = false })
+                    } else {
+                        GateOfflineShell()
+                    }
+                }
             }
         }
     }
@@ -128,6 +146,7 @@ fun GateOfflineShell() {
     val currentRoute = backStackEntry?.destination?.route
 
     var showCreateOrderDialog by remember { mutableStateOf(false) }
+    var quickProgressOrder by remember { mutableStateOf<WorkOrder?>(null) }
 
     LaunchedEffect(statusMessage) {
         val msg = statusMessage
@@ -155,7 +174,10 @@ fun GateOfflineShell() {
 
         Row(modifier = Modifier.fillMaxSize()) {
             if (useNavRail && isTopLevelRoute) {
-                NavigationRail(modifier = Modifier.fillMaxHeight()) {
+                NavigationRail(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxHeight()
+                ) {
                     Spacer(Modifier.height(12.dp))
                     topLevelDestinations.forEach { dest ->
                         val selected = currentRoute == dest.route
@@ -182,7 +204,9 @@ fun GateOfflineShell() {
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
                     if (!useNavRail && isTopLevelRoute) {
-                        NavigationBar {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ) {
                             topLevelDestinations.forEach { dest ->
                                 val selected = currentRoute == dest.route
                                 NavigationBarItem(
@@ -220,6 +244,9 @@ fun GateOfflineShell() {
                                 isMutating = isMutating,
                                 onOpenOrderDetail = { orderId ->
                                     navController.navigate("order_detail/$orderId")
+                                },
+                                onQuickUpdateProgress = { order ->
+                                    quickProgressOrder = order
                                 },
                                 onNavigateToOrders = { navigateTopLevel(ROUTE_ORDERS) },
                                 onNavigateToStock = { navigateTopLevel(ROUTE_STOCK) },
@@ -312,6 +339,19 @@ fun GateOfflineShell() {
                             onSave = { newOrder ->
                                 viewModel.createWorkOrder(newOrder) {
                                     showCreateOrderDialog = false
+                                }
+                            }
+                        )
+                    }
+
+                    quickProgressOrder?.let { targetOrder ->
+                        AddProgressReportDialog(
+                            order = targetOrder,
+                            workers = data.workers,
+                            onDismiss = { quickProgressOrder = null },
+                            onSubmit = { stage, workerName, note, photo ->
+                                viewModel.submitProgressReport(targetOrder, stage, workerName, note, photo) {
+                                    quickProgressOrder = null
                                 }
                             }
                         )

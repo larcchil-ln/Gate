@@ -326,14 +326,14 @@ private fun MaterialStockCard(
                 FilledTonalIconButton(
                     onClick = onMinusOne,
                     enabled = item.quantity > 0.0,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(Icons.Filled.Remove, contentDescription = "Kurangi stok 1")
                 }
                 Spacer(Modifier.width(8.dp))
                 FilledTonalIconButton(
                     onClick = onPlusOne,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = "Tambah stok 1")
                 }
