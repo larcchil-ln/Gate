@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,21 +22,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddAPhoto
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Straighten
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddAPhoto
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -51,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -69,15 +70,24 @@ import com.example.model.WorkOrder
 import com.example.ui.components.Base64PhotoThumbnail
 import com.example.ui.components.EmptyWorkshopState
 import com.example.ui.components.FullScreenPhotoDialog
+import com.example.ui.components.GateCard
 import com.example.ui.components.MiniStageProgressBar
 import com.example.ui.components.StageBadge
-import com.example.ui.theme.AlertCrimson
-import com.example.ui.theme.GateBrightGreen
-import com.example.ui.theme.GateObsidian
+import com.example.ui.theme.GateBackground
+import com.example.ui.theme.GateCharcoal
+import com.example.ui.theme.GateDanger
+import com.example.ui.theme.GateDangerSoft
+import com.example.ui.theme.GateDangerText
+import com.example.ui.theme.GateDarkGreen
+import com.example.ui.theme.GateEmerald
+import com.example.ui.theme.GateEmeraldSoft
+import com.example.ui.theme.GateSurfaceVariant
+import com.example.ui.theme.GateTextPrimary
+import com.example.ui.theme.GateTextSecondary
+import com.example.ui.theme.GateWarningSoft
+import com.example.ui.theme.GateWarningText
+import com.example.ui.theme.GateWhite
 import com.example.ui.theme.JetBrainsMonoFamily
-import com.example.ui.theme.StageLasColor
-import com.example.ui.theme.StagePasangColor
-import com.example.ui.theme.StageSurveiColor
 import com.example.util.FormatUtils
 import com.example.viewmodel.GateWorkspaceData
 
@@ -103,129 +113,111 @@ fun DashboardScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .background(GateBackground)
             .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Fresh Hero Banner with user's compressed workshop photo & updated copy
+        // Minimalist Hero Banner
         item {
-            Box(
+            Card(
+                shape = MaterialTheme.shapes.large,
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(178.dp)
-                    .clip(MaterialTheme.shapes.large)
+                    .height(176.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_workshop_banner),
-                    contentDescription = "Foto bengkel GATE",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    GateObsidian.copy(alpha = 0.88f),
-                                    GateObsidian.copy(alpha = 0.56f),
-                                    GateObsidian.copy(alpha = 0.28f)
-                                )
-                            )
-                        )
-                        .padding(18.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_workshop_banner),
+                        contentDescription = "Foto bengkel GATE",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    // Clean solid soft scrim — avoids heavy multi-stop gradients
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(GateCharcoal.copy(alpha = 0.56f))
+                            .padding(18.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Surface(
-                                color = Color.White.copy(alpha = 0.12f),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.img_splash_logo),
-                                    contentDescription = "Logo Gate",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .padding(6.dp)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = buildAnnotatedString {
-                                        append("Gate")
-                                        withStyle(SpanStyle(color = GateBrightGreen)) {
-                                            append(".")
-                                        }
-                                    },
-                                    style = MaterialTheme.typography.headlineMedium.copy(
-                                        fontWeight = FontWeight.ExtraBold
-                                    ),
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = "Created by oel",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White.copy(alpha = 0.84f)
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                color = GateBrightGreen.copy(alpha = 0.20f),
-                                shape = RoundedCornerShape(99.dp),
-                                border = BorderStroke(1.dp, GateBrightGreen.copy(alpha = 0.45f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                Surface(
+                                    color = GateCharcoal.copy(alpha = 0.72f),
+                                    shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Bolt,
-                                        contentDescription = null,
-                                        tint = GateBrightGreen,
-                                        modifier = Modifier.size(15.dp)
+                                    Image(
+                                        painter = painterResource(id = R.drawable.img_splash_logo),
+                                        contentDescription = "Logo Gate",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .padding(7.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = buildAnnotatedString {
+                                            append("Gate")
+                                            withStyle(SpanStyle(color = GateEmerald)) {
+                                                append(".")
+                                            }
+                                        },
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = GateWhite
                                     )
                                     Text(
-                                        text = "Semangat Guys",
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = "Created by oel",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = GateWhite.copy(alpha = 0.85f)
                                     )
                                 }
                             }
 
-                            Button(
-                                onClick = onCreateOrderClick,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = GateBrightGreen,
-                                    contentColor = GateObsidian
-                                ),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                modifier = Modifier.testTag("dashboard_add_order_button")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "Order Baru",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                )
+                                Surface(
+                                    color = GateCharcoal.copy(alpha = 0.72f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = "Semangat Guys",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = GateWhite,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    )
+                                }
+
+                                Button(
+                                    onClick = onCreateOrderClick,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = GateEmerald,
+                                        contentColor = GateCharcoal
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                    modifier = Modifier.testTag("dashboard_add_order_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Order Baru", style = MaterialTheme.typography.labelLarge)
+                                }
                             }
                         }
                     }
@@ -233,44 +225,20 @@ fun DashboardScreen(
             }
         }
 
-        // Quick Action Strip
+        // Low-Stock Alert Banner (animated smooth appearance)
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            AnimatedVisibility(
+                visible = lowStock.isNotEmpty(),
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
             ) {
-                QuickActionTile(
-                    icon = Icons.Filled.Build,
-                    label = "Daftar Order",
-                    onClick = onNavigateToOrders,
-                    modifier = Modifier.weight(1f)
-                )
-                QuickActionTile(
-                    icon = Icons.Filled.Inventory2,
-                    label = "Stok Bahan",
+                GateCard(
+                    containerColor = GateDangerSoft,
+                    borderColor = GateDanger.copy(alpha = 0.28f),
                     onClick = onNavigateToStock,
-                    modifier = Modifier.weight(1f)
-                )
-                QuickActionTile(
-                    icon = Icons.Filled.Payments,
-                    label = "Upah & Kasbon",
-                    onClick = onNavigateToPayroll,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // Low-Stock Alert Banner
-        if (lowStock.isNotEmpty()) {
-            item {
-                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onNavigateToStock() }
-                        .testTag("low_stock_alert_banner"),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    border = BorderStroke(1.dp, AlertCrimson.copy(alpha = 0.4f))
+                        .testTag("low_stock_alert_banner")
                 ) {
                     Row(
                         modifier = Modifier.padding(14.dp),
@@ -279,38 +247,38 @@ fun DashboardScreen(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .clip(CircleShape)
-                                .background(AlertCrimson.copy(alpha = 0.14f)),
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(GateDanger.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Warning,
+                                imageVector = Icons.Rounded.WarningAmber,
                                 contentDescription = "Stok menipis",
-                                tint = AlertCrimson,
+                                tint = GateDanger,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${lowStock.size} Bahan Stok Menipis!",
+                                text = "${lowStock.size} Bahan Stok Menipis",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                                color = GateDangerText
                             )
                             Text(
                                 text = lowStock.take(2).joinToString(", ") {
                                     "${it.name} (${FormatUtils.formatQuantity(it.quantity)} ${it.unit})"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                                color = GateDangerText.copy(alpha = 0.85f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = "Cek stok",
-                            tint = AlertCrimson,
+                            tint = GateDanger,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -318,65 +286,69 @@ fun DashboardScreen(
             }
         }
 
-        // KPI Summary Grid
+        // Clean 2x2 Summary Metrics
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                KpiCard(
-                    title = "Order Aktif",
-                    value = activeOrders.size.toString(),
-                    subtitle = "${activeOrders.count { it.stageEnum == OrderStage.SURVEI }} tahap survei",
-                    accentColor = StageSurveiColor,
-                    icon = Icons.Filled.Straighten,
-                    onClick = onNavigateToOrders,
-                    modifier = Modifier.weight(1f)
-                )
-                KpiCard(
-                    title = "Proses Bengkel",
-                    value = activeOrders.count {
-                        it.stageEnum == OrderStage.POTONG || it.stageEnum == OrderStage.LAS
-                    }.toString(),
-                    subtitle = "${activeOrders.count { it.stageEnum == OrderStage.PASANG }} siap pasang",
-                    accentColor = StageLasColor,
-                    icon = Icons.Filled.Build,
-                    onClick = onNavigateToOrders,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    KpiCard(
+                        title = "Order Aktif",
+                        value = activeOrders.size.toString(),
+                        subtitle = "${activeOrders.count { it.stageEnum == OrderStage.SURVEI }} tahap survei",
+                        iconTint = GateDarkGreen,
+                        iconBg = GateEmeraldSoft,
+                        icon = Icons.Rounded.Straighten,
+                        onClick = onNavigateToOrders,
+                        modifier = Modifier.weight(1f)
+                    )
+                    KpiCard(
+                        title = "Proses Bengkel",
+                        value = activeOrders.count {
+                            it.stageEnum == OrderStage.POTONG || it.stageEnum == OrderStage.LAS
+                        }.toString(),
+                        subtitle = "${activeOrders.count { it.stageEnum == OrderStage.PASANG }} siap pasang",
+                        iconTint = GateWarningText,
+                        iconBg = GateWarningSoft,
+                        icon = Icons.Rounded.Build,
+                        onClick = onNavigateToOrders,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
 
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                KpiCard(
-                    title = "Stok Kritis",
-                    value = lowStock.size.toString(),
-                    subtitle = "dari ${data.materials.size} jenis bahan",
-                    accentColor = if (lowStock.isNotEmpty()) AlertCrimson else StagePasangColor,
-                    icon = Icons.Filled.Inventory2,
-                    onClick = onNavigateToStock,
-                    modifier = Modifier.weight(1f)
-                )
-                KpiCard(
-                    title = "Kasbon Aktif",
-                    value = FormatUtils.formatRupiah(totalActiveKasbon),
-                    subtitle = "${data.workers.size} pegawai aktif",
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    icon = Icons.Filled.Payments,
-                    onClick = onNavigateToPayroll,
-                    modifier = Modifier.weight(1f)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    KpiCard(
+                        title = "Stok Menipis",
+                        value = lowStock.size.toString(),
+                        subtitle = "dari ${data.materials.size} jenis bahan",
+                        iconTint = if (lowStock.isNotEmpty()) GateDanger else GateDarkGreen,
+                        iconBg = if (lowStock.isNotEmpty()) GateDangerSoft else GateEmeraldSoft,
+                        icon = Icons.Rounded.Inventory2,
+                        onClick = onNavigateToStock,
+                        modifier = Modifier.weight(1f)
+                    )
+                    KpiCard(
+                        title = "Kasbon Aktif",
+                        value = FormatUtils.formatRupiah(totalActiveKasbon),
+                        subtitle = "${data.workers.size} pegawai aktif",
+                        iconTint = GateTextPrimary,
+                        iconBg = GateSurfaceVariant,
+                        icon = Icons.Rounded.Payments,
+                        onClick = onNavigateToPayroll,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
         if (data.workOrders.isEmpty() && data.materials.isEmpty() && data.workers.isEmpty()) {
             item {
                 EmptyWorkshopState(
-                    title = "Workspace Bengkel Siap Dipakai",
+                    title = "Workspace Siap Digunakan",
                     subtitle = "Buat order Folding Gate pertama atau muat satu contoh data untuk mencoba survei, stok, dan upah.",
                     actionLabel = if (isMutating) "Memuat..." else "Muat 1 Contoh Data",
                     onAction = { if (!isMutating) onSeedSampleData() },
@@ -396,21 +368,23 @@ fun DashboardScreen(
 
             if (featuredOrder == null) {
                 item {
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    GateCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = "Semua order sudah selesai.",
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = GateTextSecondary
                             )
-                            Button(onClick = onCreateOrderClick) {
+                            Button(
+                                onClick = onCreateOrderClick,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
                                 Text("Tambah Order")
                             }
                         }
@@ -429,7 +403,6 @@ fun DashboardScreen(
             // Single Latest Progress Report
             if (latestReport != null) {
                 item {
-                    Spacer(Modifier.height(2.dp))
                     SectionHeaderRow(
                         title = "Laporan Progres Terkini",
                         actionLabel = "Buka Order",
@@ -437,15 +410,12 @@ fun DashboardScreen(
                     )
                 }
                 item(key = latestReport.id) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenOrderDetail(latestReport.orderId) }
+                    GateCard(
+                        onClick = { onOpenOrderDetail(latestReport.orderId) },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (latestReport.photoBase64 != null) {
@@ -457,7 +427,7 @@ fun DashboardScreen(
                                         previewPhoto = latestReport.photoBase64 to "${latestReport.stageEnum.label} • ${latestReport.orderTitle}"
                                     }
                                 )
-                                Spacer(Modifier.width(12.dp))
+                                Spacer(Modifier.width(14.dp))
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(
@@ -475,19 +445,19 @@ fun DashboardScreen(
                                     Spacer(Modifier.width(8.dp))
                                     StageBadge(stage = latestReport.stageEnum)
                                 }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(6.dp))
                                 Text(
                                     text = latestReport.note,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = GateTextSecondary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = "${latestReport.workerName} • ${FormatUtils.formatTimestamp(latestReport.createdAt)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = GateDarkGreen
                                 )
                             }
                         }
@@ -500,11 +470,12 @@ fun DashboardScreen(
                     FilledTonalButton(
                         onClick = onSeedSampleData,
                         enabled = !isMutating,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Lengkapi Contoh Data Pegawai & Stok")
+                        Text("Lengkapi Contoh Pegawai & Stok")
                     }
                 }
             }
@@ -533,12 +504,13 @@ private fun SectionHeaderRow(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge
+            style = MaterialTheme.typography.titleLarge,
+            color = GateTextPrimary
         )
         Text(
             text = actionLabel,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = GateDarkGreen,
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
                 .clickable { onAction() }
@@ -548,57 +520,21 @@ private fun SectionHeaderRow(
 }
 
 @Composable
-private fun QuickActionTile(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(17.dp)
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
 private fun KpiCard(
     title: String,
     value: String,
     subtitle: String,
-    accentColor: Color,
+    iconTint: Color,
+    iconBg: Color,
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.32f))
+    GateCard(
+        modifier = modifier,
+        onClick = onClick
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(15.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -607,39 +543,39 @@ private fun KpiCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GateTextSecondary
                 )
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(accentColor.copy(alpha = 0.13f)),
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
-                        tint = accentColor,
-                        modifier = Modifier.size(16.dp)
+                        tint = iconTint,
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold
                 ),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = GateTextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = GateTextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -653,14 +589,11 @@ private fun FeaturedOrderCard(
     onOpenDetail: () -> Unit,
     onQuickUpdateProgress: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onOpenDetail() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.38f))
+    GateCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onOpenDetail
     ) {
-        Column(modifier = Modifier.padding(15.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -668,20 +601,21 @@ private fun FeaturedOrderCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(7.dp)
+                        color = GateEmeraldSoft,
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = order.orderCode,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            color = GateDarkGreen,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
                     Text(
                         text = order.customerName,
                         style = MaterialTheme.typography.titleMedium,
+                        color = GateTextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -690,35 +624,35 @@ private fun FeaturedOrderCard(
                 StageBadge(stage = order.stageEnum)
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             MiniStageProgressBar(currentStage = order.stageEnum)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Filled.LocationOn,
+                    imageVector = Icons.Rounded.LocationOn,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(15.dp)
+                    tint = GateTextSecondary,
+                    modifier = Modifier.size(16.dp)
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(
                     text = order.address,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = GateTextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    color = GateBackground,
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
@@ -727,47 +661,53 @@ private fun FeaturedOrderCard(
                             fontFamily = JetBrainsMonoFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        color = GateTextPrimary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Filled.Person,
+                        imageVector = Icons.Rounded.Person,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
+                        tint = GateDarkGreen,
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = order.assigneeName,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = GateDarkGreen,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
                     onClick = onOpenDetail,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Text("Ukuran & Detail", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Detail & Ukuran", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                FilledTonalButton(
+                Button(
                     onClick = onQuickUpdateProgress,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = GateEmerald,
+                        contentColor = GateCharcoal
+                    ),
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Icon(Icons.Filled.AddAPhoto, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(5.dp))
+                    Icon(Icons.Rounded.AddAPhoto, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text("Update Progres", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

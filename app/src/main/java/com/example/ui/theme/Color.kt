@@ -2,41 +2,33 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Fresh GATE Brand Palette — Emerald Green, Obsidian Charcoal, Crisp Workshop Concrete
-val GateEmerald = Color(0xFF0E7C47)
-val GateEmeraldDark = Color(0xFF063D22)
-val GateEmeraldContainer = Color(0xFFD6F5E3)
-val GateBrightGreen = Color(0xFF22C55E)
-val GateObsidian = Color(0xFF060B08)
-val GateObsidianSurface = Color(0xFF101914)
+// GATE Official Design Identity Palette
+val GateEmerald = Color(0xFF00C875)
+val GateDarkGreen = Color(0xFF008C52)
+val GateEmeraldSoft = Color(0xFFE6FAF0)
+val GateEmeraldBorder = Color(0xFFB8EBD2)
 
-val SafetyAmber = Color(0xFFD97706)
-val SafetyAmberLight = Color(0xFFFEF3C7)
-val SafetyAmberDark = Color(0xFF92400E)
+val GateCharcoal = Color(0xFF101714)
+val GateWhite = Color(0xFFFFFFFF)
+val GateBackground = Color(0xFFF5F7F6)
+val GateSurfaceVariant = Color(0xFFEBF0ED)
+val GateOutline = Color(0xFFE0E7E3)
 
-val WorkshopTeal = Color(0xFF0D9488)
-val WorkshopTealLight = Color(0xFFCCFBF1)
+val GateTextPrimary = Color(0xFF17211D)
+val GateTextSecondary = Color(0xFF78837D)
 
-val ConcreteBackground = Color(0xFFF3F6F4)
-val ConcreteSurface = Color(0xFFFFFFFF)
-val ConcreteSurfaceVariant = Color(0xFFE6ECE8)
-val ConcreteOutline = Color(0xFFC8D3CC)
-val TextCharcoal = Color(0xFF141C17)
-val TextMutedSlate = Color(0xFF526058)
+val GateWarning = Color(0xFFF4B740)
+val GateWarningSoft = Color(0xFFFEF6E4)
+val GateWarningText = Color(0xFF8C5D00)
 
-// Dark Foundry Palette
-val FoundryBackground = Color(0xFF0A0F0C)
-val FoundrySurface = Color(0xFF121B16)
-val FoundrySurfaceVariant = Color(0xFF1C2821)
-val FoundryOutline = Color(0xFF2E4036)
-val FoundryTextPrimary = Color(0xFFF0F5F1)
-val FoundryTextSecondary = Color(0xFF9CB0A3)
+val GateDanger = Color(0xFFE34D59)
+val GateDangerSoft = Color(0xFFFCECEE)
+val GateDangerText = Color(0xFF9F1D28)
 
-// Semantic Stage & Alert Colors
-val StageSurveiColor = Color(0xFF2563EB)
-val StagePotongColor = Color(0xFFD97706)
-val StageLasColor = Color(0xFFEA580C)
-val StagePasangColor = Color(0xFF0D9488)
-val StageSelesaiColor = Color(0xFF16A34A)
-val AlertCrimson = Color(0xFFDC2626)
-val AlertCrimsonContainer = Color(0xFFFEE2E2)
+// Restrained Semantic Stage Tokens (strictly derived from GATE palette)
+val StageSurveiColor = Color(0xFF54625C)
+val StagePotongColor = Color(0xFFB57800)
+val StageLasColor = GateWarning
+val StagePasangColor = GateDarkGreen
+val StageSelesaiColor = GateEmerald
+val AlertCrimson = GateDanger

@@ -19,8 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -52,6 +52,7 @@ import com.example.model.WorkOrder
 import com.example.model.Worker
 import com.example.model.WorkerRole
 import com.example.ui.components.Base64PhotoThumbnail
+import com.example.ui.theme.GateDarkGreen
 import com.example.util.FormatUtils
 import com.example.util.PhotoEncodingHelper
 import kotlinx.coroutines.launch
@@ -381,7 +382,7 @@ fun EditSurveyDialog(
                             modifier = Modifier.size(72.dp)
                         )
                         TextButton(onClick = { photoBase64 = null }) {
-                            Icon(Icons.Filled.Delete, contentDescription = null)
+                            Icon(Icons.Rounded.Delete, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
                             Text("Hapus")
                         }
@@ -396,7 +397,7 @@ fun EditSurveyDialog(
                     enabled = !isEncodingPhoto,
                     modifier = Modifier.fillMaxWidth().testTag("pick_survey_photo_button")
                 ) {
-                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null)
+                    Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(if (isEncodingPhoto) "Memproses foto..." else "Pilih Foto Lokasi")
                 }
@@ -523,7 +524,7 @@ fun AddProgressReportDialog(
                     enabled = !isEncodingPhoto,
                     modifier = Modifier.fillMaxWidth().testTag("pick_progress_photo_button")
                 ) {
-                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null)
+                    Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(if (isEncodingPhoto) "Mengompres foto..." else "Upload Foto Hasil Kerja")
                 }
@@ -791,6 +792,7 @@ fun AddPayrollEntryDialog(
     var unitCountText by remember { mutableStateOf("1") }
     var rateText by remember { mutableStateOf((selectedWorker?.baseRate ?: 175000L).toString()) }
     var manualAmountText by remember { mutableStateOf("") }
+    var orderRefId by remember { mutableStateOf("") }
     var orderRefTitle by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var dateLabel by remember { mutableStateOf(FormatUtils.formatTodayLabel()) }
@@ -871,7 +873,7 @@ fun AddPayrollEntryDialog(
                     Text(
                         text = "Total: ${FormatUtils.formatRupiah(calculatedAmount)}",
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = GateDarkGreen
                     )
                 } else {
                     OutlinedTextField(
@@ -889,11 +891,17 @@ fun AddPayrollEntryDialog(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         orders.take(5).forEach { o ->
                             FilterChip(
-                                selected = orderRefTitle == o.customerName,
+                                selected = orderRefId == o.id,
                                 onClick = {
-                                    orderRefTitle = if (orderRefTitle == o.customerName) "" else o.customerName
+                                    if (orderRefId == o.id) {
+                                        orderRefId = ""
+                                        orderRefTitle = ""
+                                    } else {
+                                        orderRefId = o.id
+                                        orderRefTitle = o.customerName
+                                    }
                                 },
-                                label = { Text(o.customerName) }
+                                label = { Text("${o.orderCode} • ${o.customerName}") }
                             )
                         }
                     }
@@ -943,6 +951,7 @@ fun AddPayrollEntryDialog(
                             entryType = entryType.name,
                             amount = calculatedAmount,
                             quantityLabel = qtyLabel,
+                            orderId = orderRefId,
                             orderRefTitle = orderRefTitle.trim(),
                             note = note.trim(),
                             settled = false,

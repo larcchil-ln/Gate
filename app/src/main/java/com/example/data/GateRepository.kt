@@ -1,9 +1,14 @@
 package com.example.data
 
+import com.example.model.FinanceCategory
+import com.example.model.FinanceTransaction
+import com.example.model.FinanceType
+import com.example.model.GateBackupSnapshot
 import com.example.model.MaterialCategory
 import com.example.model.MaterialItem
 import com.example.model.OrderStage
 import com.example.model.PayScheme
+import com.example.model.PaymentMethod
 import com.example.model.PayrollEntry
 import com.example.model.PayrollEntryType
 import com.example.model.ProgressReport
@@ -21,6 +26,7 @@ class GateRepository(private val dao: GateDao) {
     fun observeProgressReports(): Flow<List<ProgressReport>> = dao.observeProgressReports()
     fun observeMaterials(): Flow<List<MaterialItem>> = dao.observeMaterials()
     fun observePayrollEntries(): Flow<List<PayrollEntry>> = dao.observePayrollEntries()
+    fun observeFinanceTransactions(): Flow<List<FinanceTransaction>> = dao.observeFinanceTransactions()
 
     suspend fun saveWorker(worker: Worker): Result<String> = safeRun {
         val cleanName = worker.name.trim().take(60)
@@ -207,24 +213,149 @@ class GateRepository(private val dao: GateDao) {
         require(entry.amount > 0L) { "Nominal harus lebih dari 0." }
         val now = System.currentTimeMillis()
         val id = UUID.randomUUID().toString()
-        dao.insertPayrollEntry(
-            entry.copy(
-                id = id,
-                entryType = PayrollEntryType.fromRaw(entry.entryType).name,
-                amount = entry.amount.coerceIn(1L, 1_000_000_000L),
-                createdAt = now,
-                updatedAt = now
-            )
+        val entryType = PayrollEntryType.fromRaw(entry.entryType)
+        val cleanEntry = entry.copy(
+            id = id,
+            entryType = entryType.name,
+            amount = entry.amount.coerceIn(1L, 1_000_000_000L),
+            createdAt = now,
+            updatedAt = now
         )
+        dao.insertPayrollEntry(cleanEntry)
+
+        // Sync cash-movement payroll types automatically (KASBON = cash out, BAYAR_KASBON = cash in)
+        // Guarded by linkedPayrollId uniqueness to avoid duplicate finance transactions.
+        if (entryType == PayrollEntryType.KASBON && dao.getFinanceByLinkedPayrollId(id) == null) {
+            val linkedOrder = if (entry.orderId.isNotBlank()) dao.getWorkOrderById(entry.orderId) else null
+            dao.upsertFinanceTransaction(
+                FinanceTransaction(
+                    id = UUID.randomUUID().toString(),
+                    type = FinanceType.PENGELUARAN.name,
+                    category = FinanceCategory.UPAH_PEGAWAI.name,
+                    amount = cleanEntry.amount,
+                    transactionDateMillis = now,
+                    paymentMethod = PaymentMethod.TUNAI.name,
+                    orderId = linkedOrder?.id ?: "",
+                    orderCode = linkedOrder?.orderCode ?: "",
+                    orderTitle = linkedOrder?.customerName ?: entry.orderRefTitle,
+                    linkedPayrollId = id,
+                    note = "Kasbon ${entry.workerName}${if (entry.note.isNotBlank()) ": ${entry.note}" else ""}",
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        } else if (entryType == PayrollEntryType.BAYAR_KASBON && dao.getFinanceByLinkedPayrollId(id) == null) {
+            dao.upsertFinanceTransaction(
+                FinanceTransaction(
+                    id = UUID.randomUUID().toString(),
+                    type = FinanceType.PEMASUKAN.name,
+                    category = FinanceCategory.PEMASUKAN_LAINNYA.name,
+                    amount = cleanEntry.amount,
+                    transactionDateMillis = now,
+                    paymentMethod = PaymentMethod.TUNAI.name,
+                    linkedPayrollId = id,
+                    note = "Pengembalian kasbon ${entry.workerName}${if (entry.note.isNotBlank()) ": ${entry.note}" else ""}",
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        }
         id
     }
 
     suspend fun settlePayrollEntry(entryId: String): Result<Unit> = safeRun {
-        dao.markPayrollSettled(entryId, System.currentTimeMillis())
+        val entry = dao.getPayrollEntryById(entryId) ?: return@safeRun
+        if (entry.settled) return@safeRun
+
+        val entryType = entry.typeEnum
+        val financeTx = if (
+            (entryType == PayrollEntryType.UPAH_HARIAN || entryType == PayrollEntryType.UPAH_BORONGAN) &&
+            dao.getFinanceByLinkedPayrollId(entryId) == null
+        ) {
+            val now = System.currentTimeMillis()
+            val linkedOrder = if (entry.orderId.isNotBlank()) dao.getWorkOrderById(entry.orderId) else null
+            FinanceTransaction(
+                id = UUID.randomUUID().toString(),
+                type = FinanceType.PENGELUARAN.name,
+                category = FinanceCategory.UPAH_PEGAWAI.name,
+                amount = entry.amount,
+                transactionDateMillis = now,
+                paymentMethod = PaymentMethod.TUNAI.name,
+                orderId = linkedOrder?.id ?: entry.orderId,
+                orderCode = linkedOrder?.orderCode ?: "",
+                orderTitle = linkedOrder?.customerName ?: entry.orderRefTitle,
+                linkedPayrollId = entry.id,
+                note = "Upah ${entry.workerName} (${entry.quantityLabel})",
+                createdAt = now,
+                updatedAt = now
+            )
+        } else {
+            null
+        }
+        dao.settlePayrollAndSyncFinance(entryId, financeTx)
     }
 
     suspend fun deletePayrollEntry(entryId: String): Result<Unit> = safeRun {
-        dao.deletePayrollEntryById(entryId)
+        dao.deletePayrollAndLinkedFinance(entryId)
+    }
+
+    suspend fun saveFinanceTransaction(
+        tx: FinanceTransaction,
+        stockDeltaForMaterial: Double = 0.0
+    ): Result<String> = safeRun {
+        require(tx.amount > 0L) { "Nominal transaksi harus lebih dari Rp 0." }
+        val now = System.currentTimeMillis()
+        val id = tx.id.ifBlank { UUID.randomUUID().toString() }
+        val category = FinanceCategory.fromRaw(tx.category)
+        val resolvedType = category.type
+
+        val linkedOrder = if (tx.orderId.isNotBlank()) dao.getWorkOrderById(tx.orderId) else null
+        val linkedMat = if (tx.materialId.isNotBlank()) dao.getMaterialById(tx.materialId) else null
+
+        val cleanTx = tx.copy(
+            id = id,
+            type = resolvedType.name,
+            category = category.name,
+            amount = tx.amount.coerceIn(1L, 100_000_000_000L),
+            transactionDateMillis = tx.transactionDateMillis.takeIf { it > 0L } ?: now,
+            paymentMethod = PaymentMethod.fromRaw(tx.paymentMethod).name,
+            orderId = linkedOrder?.id ?: tx.orderId,
+            orderCode = linkedOrder?.orderCode ?: tx.orderCode,
+            orderTitle = linkedOrder?.customerName ?: tx.orderTitle,
+            materialId = linkedMat?.id ?: tx.materialId,
+            materialName = linkedMat?.name ?: tx.materialName,
+            note = tx.note.trim().take(400),
+            createdAt = if (tx.id.isBlank()) now else tx.createdAt,
+            updatedAt = now
+        )
+
+        // Apply material stock delta ONLY on newly created material sale/purchase if requested
+        val deltaToApply = if (tx.id.isBlank() && !cleanTx.materialId.isBlank()) {
+            stockDeltaForMaterial
+        } else {
+            0.0
+        }
+        dao.saveFinanceAndAdjustStock(cleanTx, cleanTx.materialId.ifBlank { null }, deltaToApply)
+        id
+    }
+
+    suspend fun deleteFinanceTransaction(transactionId: String): Result<Unit> = safeRun {
+        dao.deleteFinanceTransactionById(transactionId)
+    }
+
+    suspend fun createBackupSnapshot(): Result<GateBackupSnapshot> = safeRun {
+        GateBackupSnapshot(
+            workers = dao.getAllWorkersOnce(),
+            workOrders = dao.getAllWorkOrdersOnce(),
+            progressReports = dao.getAllProgressReportsOnce(),
+            materials = dao.getAllMaterialsOnce(),
+            payrollEntries = dao.getAllPayrollEntriesOnce(),
+            financeTransactions = dao.getAllFinanceTransactionsOnce()
+        )
+    }
+
+    suspend fun restoreBackupSnapshot(snapshot: GateBackupSnapshot): Result<Unit> = safeRun {
+        dao.restoreSnapshot(snapshot)
     }
 
     suspend fun seedStarterWorkshopData(): Result<Unit> = safeRun {
@@ -288,19 +419,102 @@ class GateRepository(private val dao: GateDao) {
             )
         )
 
+        val hollow = MaterialItem(
+            id = UUID.randomUUID().toString(),
+            name = "Hollow 4x4 Galvanis 1.4mm",
+            category = MaterialCategory.BESI_HOLLOW.name,
+            quantity = 4.0,
+            minThreshold = 8.0,
+            unit = "batang",
+            storageLocation = "Rak Besi A1",
+            createdAt = now,
+            updatedAt = now
+        )
         dao.insertMaterials(
             listOf(
-                MaterialItem(id = UUID.randomUUID().toString(), name = "Hollow 4x4 Galvanis 1.4mm", category = MaterialCategory.BESI_HOLLOW.name, quantity = 4.0, minThreshold = 8.0, unit = "batang", storageLocation = "Rak Besi A1", createdAt = now, updatedAt = now),
+                hollow,
                 MaterialItem(id = UUID.randomUUID().toString(), name = "UNP 40 Rel Bawah", category = MaterialCategory.REL.name, quantity = 14.0, minThreshold = 6.0, unit = "batang", storageLocation = "Rak Rel B2", createdAt = now, updatedAt = now),
                 MaterialItem(id = UUID.randomUUID().toString(), name = "Roda Bearing Super 60mm", category = MaterialCategory.RODA.name, quantity = 10.0, minThreshold = 15.0, unit = "pcs", storageLocation = "Loker Sparepart 1", createdAt = now, updatedAt = now),
                 MaterialItem(id = UUID.randomUUID().toString(), name = "Cat Epoxy Abu-Abu 5Kg", category = MaterialCategory.CAT.name, quantity = 5.0, minThreshold = 3.0, unit = "kaleng", storageLocation = "Gudang Cat", createdAt = now, updatedAt = now)
             )
         )
 
-        dao.insertPayrollEntries(
+        val pWage = PayrollEntry(
+            id = UUID.randomUUID().toString(),
+            workerId = w1.id,
+            workerName = w1.name,
+            entryType = PayrollEntryType.UPAH_HARIAN.name,
+            amount = 900000L,
+            quantityLabel = "5 hari × Rp 180.000",
+            orderId = sampleOrder.id,
+            orderRefTitle = sampleOrder.customerName,
+            note = "Upah mingguan bengkel",
+            settled = false,
+            dateLabel = "10 Des 2026",
+            createdAt = now - 2000,
+            updatedAt = now - 2000
+        )
+        val pKasbon = PayrollEntry(
+            id = UUID.randomUUID().toString(),
+            workerId = w1.id,
+            workerName = w1.name,
+            entryType = PayrollEntryType.KASBON.name,
+            amount = 250000L,
+            quantityLabel = "Kasbon tunai",
+            orderId = "",
+            orderRefTitle = "",
+            note = "Keperluan keluarga",
+            settled = false,
+            dateLabel = "08 Des 2026",
+            createdAt = now - 1000,
+            updatedAt = now - 1000
+        )
+        dao.insertPayrollEntries(listOf(pWage, pKasbon))
+
+        dao.insertFinanceTransactions(
             listOf(
-                PayrollEntry(id = UUID.randomUUID().toString(), workerId = w1.id, workerName = w1.name, entryType = PayrollEntryType.UPAH_HARIAN.name, amount = 900000L, quantityLabel = "5 hari × Rp 180.000", orderRefTitle = sampleOrder.customerName, note = "Upah mingguan bengkel", settled = false, dateLabel = "10 Des 2026", createdAt = now - 2000, updatedAt = now - 2000),
-                PayrollEntry(id = UUID.randomUUID().toString(), workerId = w1.id, workerName = w1.name, entryType = PayrollEntryType.KASBON.name, amount = 250000L, quantityLabel = "Kasbon tunai", orderRefTitle = "", note = "Keperluan keluarga", settled = false, dateLabel = "08 Des 2026", createdAt = now - 1000, updatedAt = now - 1000)
+                FinanceTransaction(
+                    id = UUID.randomUUID().toString(),
+                    type = FinanceType.PEMASUKAN.name,
+                    category = FinanceCategory.DP_PELANGGAN.name,
+                    amount = 3500000L,
+                    transactionDateMillis = now - 86_400_000L,
+                    paymentMethod = PaymentMethod.TRANSFER_BANK.name,
+                    orderId = sampleOrder.id,
+                    orderCode = sampleOrder.orderCode,
+                    orderTitle = sampleOrder.customerName,
+                    note = "DP 50% pekerjaan folding gate Ruko Ibu Sari",
+                    createdAt = now - 3000,
+                    updatedAt = now - 3000
+                ),
+                FinanceTransaction(
+                    id = UUID.randomUUID().toString(),
+                    type = FinanceType.PENGELUARAN.name,
+                    category = FinanceCategory.PEMBELIAN_BAHAN.name,
+                    amount = 1450000L,
+                    transactionDateMillis = now - 43_200_000L,
+                    paymentMethod = PaymentMethod.TUNAI.name,
+                    orderId = sampleOrder.id,
+                    orderCode = sampleOrder.orderCode,
+                    orderTitle = sampleOrder.customerName,
+                    materialId = hollow.id,
+                    materialName = hollow.name,
+                    note = "Belanja hollow, plat & cat epoxy proyek FG-201",
+                    createdAt = now - 2000,
+                    updatedAt = now - 2000
+                ),
+                FinanceTransaction(
+                    id = UUID.randomUUID().toString(),
+                    type = FinanceType.PENGELUARAN.name,
+                    category = FinanceCategory.UPAH_PEGAWAI.name,
+                    amount = pKasbon.amount,
+                    transactionDateMillis = now - 21_600_000L,
+                    paymentMethod = PaymentMethod.TUNAI.name,
+                    linkedPayrollId = pKasbon.id,
+                    note = "Kasbon ${pKasbon.workerName}: ${pKasbon.note}",
+                    createdAt = now - 1000,
+                    updatedAt = now - 1000
+                )
             )
         )
     }

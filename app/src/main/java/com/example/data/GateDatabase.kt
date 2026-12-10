@@ -9,6 +9,10 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.model.FinanceTransaction
+import com.example.model.GateBackupSnapshot
 import com.example.model.MaterialItem
 import com.example.model.PayrollEntry
 import com.example.model.ProgressReport
@@ -32,6 +36,9 @@ interface GateDao {
 
     @Query("SELECT * FROM work_orders ORDER BY updatedAt DESC")
     fun observeWorkOrders(): Flow<List<WorkOrder>>
+
+    @Query("SELECT * FROM work_orders WHERE id = :orderId LIMIT 1")
+    suspend fun getWorkOrderById(orderId: String): WorkOrder?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertWorkOrder(order: WorkOrder)
@@ -57,6 +64,9 @@ interface GateDao {
     @Query("SELECT * FROM materials ORDER BY name ASC")
     fun observeMaterials(): Flow<List<MaterialItem>>
 
+    @Query("SELECT * FROM materials WHERE id = :materialId LIMIT 1")
+    suspend fun getMaterialById(materialId: String): MaterialItem?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMaterial(item: MaterialItem)
 
@@ -72,6 +82,9 @@ interface GateDao {
     @Query("SELECT * FROM payroll_entries ORDER BY createdAt DESC")
     fun observePayrollEntries(): Flow<List<PayrollEntry>>
 
+    @Query("SELECT * FROM payroll_entries WHERE id = :entryId LIMIT 1")
+    suspend fun getPayrollEntryById(entryId: String): PayrollEntry?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPayrollEntry(entry: PayrollEntry)
 
@@ -83,6 +96,62 @@ interface GateDao {
 
     @Query("DELETE FROM payroll_entries WHERE id = :entryId")
     suspend fun deletePayrollEntryById(entryId: String)
+
+    // Finance DAO
+    @Query("SELECT * FROM finance_transactions ORDER BY transactionDateMillis DESC, createdAt DESC")
+    fun observeFinanceTransactions(): Flow<List<FinanceTransaction>>
+
+    @Query("SELECT * FROM finance_transactions WHERE linkedPayrollId = :payrollId LIMIT 1")
+    suspend fun getFinanceByLinkedPayrollId(payrollId: String): FinanceTransaction?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFinanceTransaction(transaction: FinanceTransaction)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFinanceTransactions(transactions: List<FinanceTransaction>)
+
+    @Query("DELETE FROM finance_transactions WHERE id = :transactionId")
+    suspend fun deleteFinanceTransactionById(transactionId: String)
+
+    @Query("DELETE FROM finance_transactions WHERE linkedPayrollId = :payrollId")
+    suspend fun deleteFinanceByLinkedPayrollId(payrollId: String)
+
+    // Snapshot & Restore
+    @Query("SELECT * FROM workers")
+    suspend fun getAllWorkersOnce(): List<Worker>
+
+    @Query("SELECT * FROM work_orders")
+    suspend fun getAllWorkOrdersOnce(): List<WorkOrder>
+
+    @Query("SELECT * FROM progress_reports")
+    suspend fun getAllProgressReportsOnce(): List<ProgressReport>
+
+    @Query("SELECT * FROM materials")
+    suspend fun getAllMaterialsOnce(): List<MaterialItem>
+
+    @Query("SELECT * FROM payroll_entries")
+    suspend fun getAllPayrollEntriesOnce(): List<PayrollEntry>
+
+    @Query("SELECT * FROM finance_transactions")
+    suspend fun getAllFinanceTransactionsOnce(): List<FinanceTransaction>
+
+    @Query("DELETE FROM workers")
+    suspend fun clearWorkers()
+
+    @Query("DELETE FROM work_orders")
+    suspend fun clearWorkOrders()
+
+    @Query("DELETE FROM progress_reports")
+    suspend fun clearProgressReports()
+
+    @Query("DELETE FROM materials")
+    suspend fun clearMaterials()
+
+    @Query("DELETE FROM payroll_entries")
+    suspend fun clearPayrollEntries()
+
+    @Query("DELETE FROM finance_transactions")
+    suspend fun clearFinanceTransactions()
 
     @Transaction
     suspend fun submitProgressAndAdvanceOrder(
@@ -98,6 +167,57 @@ interface GateDao {
         deleteReportsForOrder(orderId)
         deleteWorkOrderById(orderId)
     }
+
+    @Transaction
+    suspend fun saveFinanceAndAdjustStock(
+        tx: FinanceTransaction,
+        materialId: String?,
+        stockDelta: Double
+    ) {
+        upsertFinanceTransaction(tx)
+        if (!materialId.isNullOrBlank() && stockDelta != 0.0) {
+            val mat = getMaterialById(materialId)
+            if (mat != null) {
+                val nextQty = (mat.quantity + stockDelta).coerceAtLeast(0.0)
+                updateMaterialQuantity(materialId, nextQty, System.currentTimeMillis())
+            }
+        }
+    }
+
+    @Transaction
+    suspend fun settlePayrollAndSyncFinance(
+        entryId: String,
+        financeTx: FinanceTransaction?
+    ) {
+        val now = System.currentTimeMillis()
+        markPayrollSettled(entryId, now)
+        if (financeTx != null && getFinanceByLinkedPayrollId(entryId) == null) {
+            upsertFinanceTransaction(financeTx)
+        }
+    }
+
+    @Transaction
+    suspend fun deletePayrollAndLinkedFinance(entryId: String) {
+        deleteFinanceByLinkedPayrollId(entryId)
+        deletePayrollEntryById(entryId)
+    }
+
+    @Transaction
+    suspend fun restoreSnapshot(snapshot: GateBackupSnapshot) {
+        clearFinanceTransactions()
+        clearPayrollEntries()
+        clearProgressReports()
+        clearWorkOrders()
+        clearMaterials()
+        clearWorkers()
+
+        if (snapshot.workers.isNotEmpty()) insertWorkers(snapshot.workers)
+        if (snapshot.workOrders.isNotEmpty()) insertWorkOrders(snapshot.workOrders)
+        if (snapshot.progressReports.isNotEmpty()) insertProgressReports(snapshot.progressReports)
+        if (snapshot.materials.isNotEmpty()) insertMaterials(snapshot.materials)
+        if (snapshot.payrollEntries.isNotEmpty()) insertPayrollEntries(snapshot.payrollEntries)
+        if (snapshot.financeTransactions.isNotEmpty()) insertFinanceTransactions(snapshot.financeTransactions)
+    }
 }
 
 @Database(
@@ -106,9 +226,10 @@ interface GateDao {
         WorkOrder::class,
         ProgressReport::class,
         MaterialItem::class,
-        PayrollEntry::class
+        PayrollEntry::class,
+        FinanceTransaction::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class GateDatabase : RoomDatabase() {
@@ -118,13 +239,44 @@ abstract class GateDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: GateDatabase? = null
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE payroll_entries ADD COLUMN orderId TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS finance_transactions (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        type TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        amount INTEGER NOT NULL,
+                        transactionDateMillis INTEGER NOT NULL,
+                        paymentMethod TEXT NOT NULL,
+                        orderId TEXT NOT NULL,
+                        orderCode TEXT NOT NULL,
+                        orderTitle TEXT NOT NULL,
+                        materialId TEXT NOT NULL,
+                        materialName TEXT NOT NULL,
+                        linkedPayrollId TEXT NOT NULL,
+                        note TEXT NOT NULL,
+                        proofPhotoBase64 TEXT,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): GateDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     GateDatabase::class.java,
                     "gate_workshop_offline.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

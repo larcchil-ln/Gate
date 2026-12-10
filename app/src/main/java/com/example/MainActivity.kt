@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -18,22 +20,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -68,18 +73,26 @@ import com.example.model.WorkOrder
 import com.example.ui.screens.AddProgressReportDialog
 import com.example.ui.screens.CreateEditOrderDialog
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.FinanceScreen
 import com.example.ui.screens.GateSplashScreen
 import com.example.ui.screens.OrderDetailScreen
 import com.example.ui.screens.OrdersScreen
 import com.example.ui.screens.PayrollScreen
 import com.example.ui.screens.StockScreen
+import com.example.ui.theme.GateBackground
+import com.example.ui.theme.GateDanger
+import com.example.ui.theme.GateDarkGreen
+import com.example.ui.theme.GateEmeraldSoft
+import com.example.ui.theme.GateTextSecondary
 import com.example.ui.theme.GateTheme
+import com.example.ui.theme.GateWhite
 import com.example.viewmodel.GateViewModel
 
 const val ROUTE_HOME = "home"
 const val ROUTE_ORDERS = "orders"
 const val ROUTE_STOCK = "stock"
 const val ROUTE_PAYROLL = "payroll"
+const val ROUTE_FINANCE = "finance"
 const val ROUTE_ORDER_DETAIL = "order_detail/{orderId}"
 
 private data class GateNavDestination(
@@ -90,10 +103,11 @@ private data class GateNavDestination(
 )
 
 private val topLevelDestinations = listOf(
-    GateNavDestination(ROUTE_HOME, "Beranda", Icons.Filled.Home, Icons.Outlined.Home),
-    GateNavDestination(ROUTE_ORDERS, "Order", Icons.Filled.Build, Icons.Outlined.Build),
-    GateNavDestination(ROUTE_STOCK, "Stok", Icons.Filled.Inventory2, Icons.Outlined.Inventory2),
-    GateNavDestination(ROUTE_PAYROLL, "Upah", Icons.Filled.Payments, Icons.Outlined.Payments)
+    GateNavDestination(ROUTE_HOME, "Beranda", Icons.Rounded.Home, Icons.Outlined.Home),
+    GateNavDestination(ROUTE_ORDERS, "Order", Icons.Rounded.Build, Icons.Outlined.Build),
+    GateNavDestination(ROUTE_STOCK, "Stok", Icons.Rounded.Inventory2, Icons.Outlined.Inventory2),
+    GateNavDestination(ROUTE_PAYROLL, "Upah", Icons.Rounded.Payments, Icons.Outlined.Payments),
+    GateNavDestination(ROUTE_FINANCE, "Keuangan", Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet)
 )
 
 class MainActivity : ComponentActivity() {
@@ -105,7 +119,7 @@ class MainActivity : ComponentActivity() {
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 Crossfade(
                     targetState = showSplash,
-                    animationSpec = tween(durationMillis = 360),
+                    animationSpec = tween(durationMillis = 280),
                     label = "gate_splash_transition"
                 ) { splashing ->
                     if (splashing) {
@@ -175,7 +189,7 @@ fun GateOfflineShell() {
         Row(modifier = Modifier.fillMaxSize()) {
             if (useNavRail && isTopLevelRoute) {
                 NavigationRail(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = GateWhite,
                     modifier = Modifier.fillMaxHeight()
                 ) {
                     Spacer(Modifier.height(12.dp))
@@ -184,6 +198,13 @@ fun GateOfflineShell() {
                         NavigationRailItem(
                             selected = selected,
                             onClick = { navigateTopLevel(dest.route) },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = GateDarkGreen,
+                                selectedTextColor = GateDarkGreen,
+                                indicatorColor = GateEmeraldSoft,
+                                unselectedIconColor = GateTextSecondary,
+                                unselectedTextColor = GateTextSecondary
+                            ),
                             icon = {
                                 NavIconWithBadge(
                                     dest = dest,
@@ -200,18 +221,27 @@ fun GateOfflineShell() {
 
             Scaffold(
                 modifier = Modifier.weight(1f),
+                containerColor = GateBackground,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
                     if (!useNavRail && isTopLevelRoute) {
                         NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface
+                            containerColor = GateWhite,
+                            tonalElevation = 0.dp
                         ) {
                             topLevelDestinations.forEach { dest ->
                                 val selected = currentRoute == dest.route
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = { navigateTopLevel(dest.route) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = GateDarkGreen,
+                                        selectedTextColor = GateDarkGreen,
+                                        indicatorColor = GateEmeraldSoft,
+                                        unselectedIconColor = GateTextSecondary,
+                                        unselectedTextColor = GateTextSecondary
+                                    ),
                                     icon = {
                                         NavIconWithBadge(
                                             dest = dest,
@@ -236,6 +266,8 @@ fun GateOfflineShell() {
                     NavHost(
                         navController = navController,
                         startDestination = ROUTE_HOME,
+                        enterTransition = { fadeIn(animationSpec = tween(200)) },
+                        exitTransition = { fadeOut(animationSpec = tween(160)) },
                         modifier = Modifier.widthIn(max = 900.dp).fillMaxSize()
                     ) {
                         composable(ROUTE_HOME) {
@@ -297,6 +329,21 @@ fun GateOfflineShell() {
                                 onAddPayrollEntry = { entry -> viewModel.addPayrollEntry(entry) },
                                 onSettleEntry = viewModel::settlePayrollEntry,
                                 onDeleteEntry = viewModel::deletePayrollEntry
+                            )
+                        }
+
+                        composable(ROUTE_FINANCE) {
+                            FinanceScreen(
+                                data = data,
+                                onSaveTransaction = { tx, delta, onSuccess ->
+                                    viewModel.saveFinanceTransaction(tx, delta, onSuccess)
+                                },
+                                onDeleteTransaction = viewModel::deleteFinanceTransaction,
+                                onBuildBackupSnapshot = { viewModel.buildBackupSnapshot() },
+                                onRestoreBackupSnapshot = { snap, onSuccess ->
+                                    viewModel.restoreBackupSnapshot(snap, onSuccess)
+                                },
+                                onShowMessage = viewModel::postMessage
                             )
                         }
 
@@ -372,7 +419,10 @@ private fun NavIconWithBadge(
     if (dest.route == ROUTE_STOCK && lowStockCount > 0) {
         BadgedBox(
             badge = {
-                Badge {
+                Badge(
+                    containerColor = GateDanger,
+                    contentColor = GateWhite
+                ) {
                     Text(lowStockCount.toString())
                 }
             }

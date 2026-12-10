@@ -3,15 +3,24 @@ package com.example.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.GateRepository
+import com.example.model.ExpenseCategoryBreakdown
+import com.example.model.FinanceCategory
+import com.example.model.FinanceChartBar
+import com.example.model.FinanceTransaction
+import com.example.model.FinanceType
+import com.example.model.GateBackupSnapshot
 import com.example.model.MaterialCategory
 import com.example.model.MaterialItem
 import com.example.model.OrderStage
 import com.example.model.PayrollEntry
 import com.example.model.PayrollEntryType
 import com.example.model.ProgressReport
+import com.example.model.ProjectFinanceSummary
+import com.example.model.ReportPeriod
 import com.example.model.WorkOrder
 import com.example.model.Worker
 import com.example.model.WorkerPayrollSummary
+import com.example.util.FormatUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,13 +28,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 data class GateWorkspaceData(
     val workers: List<Worker> = emptyList(),
     val workOrders: List<WorkOrder> = emptyList(),
     val progressReports: List<ProgressReport> = emptyList(),
     val materials: List<MaterialItem> = emptyList(),
-    val payrollEntries: List<PayrollEntry> = emptyList()
+    val payrollEntries: List<PayrollEntry> = emptyList(),
+    val financeTransactions: List<FinanceTransaction> = emptyList()
 ) {
     val activeOrders: List<WorkOrder>
         get() = workOrders.filter { it.stageEnum != OrderStage.SELESAI }
@@ -55,13 +66,146 @@ data class GateWorkspaceData(
                 unsettledCount = entries.count { !it.settled }
             )
         }
+
+    val totalFinanceIncome: Long
+        get() = financeTransactions
+            .filter { it.typeEnum == FinanceType.PEMASUKAN }
+            .sumOf { it.amount }
+
+    val totalFinanceExpense: Long
+        get() = financeTransactions
+            .filter { it.typeEnum == FinanceType.PENGELUARAN }
+            .sumOf { it.amount }
+
+    val cashBalance: Long
+        get() = totalFinanceIncome - totalFinanceExpense
+
+    val netProfit: Long
+        get() = totalFinanceIncome - totalFinanceExpense
+
+    val projectFinanceSummaries: List<ProjectFinanceSummary>
+        get() = workOrders.map { order ->
+            val orderTxs = financeTransactions.filter { it.orderId == order.id }
+            val customerPayments = orderTxs
+                .filter { it.typeEnum == FinanceType.PEMASUKAN }
+                .sumOf { it.amount }
+            val materialCosts = orderTxs
+                .filter { it.typeEnum == FinanceType.PENGELUARAN && it.categoryEnum == FinanceCategory.PEMBELIAN_BAHAN }
+                .sumOf { it.amount }
+            val laborCosts = orderTxs
+                .filter { it.typeEnum == FinanceType.PENGELUARAN && it.categoryEnum == FinanceCategory.UPAH_PEGAWAI }
+                .sumOf { it.amount }
+            val operationalCosts = orderTxs
+                .filter {
+                    it.typeEnum == FinanceType.PENGELUARAN &&
+                        it.categoryEnum != FinanceCategory.PEMBELIAN_BAHAN &&
+                        it.categoryEnum != FinanceCategory.UPAH_PEGAWAI
+                }
+                .sumOf { it.amount }
+            ProjectFinanceSummary(
+                order = order,
+                customerPayments = customerPayments,
+                materialCosts = materialCosts,
+                laborCosts = laborCosts,
+                operationalCosts = operationalCosts
+            )
+        }
+
+    fun recent6MonthsChartBars(): List<FinanceChartBar> {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        cal.add(Calendar.MONTH, -5)
+
+        return (0 until 6).map { idx ->
+            val start = cal.timeInMillis
+            val label = FormatUtils.formatMonthYear(start)
+            val nextCal = (cal.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
+            val end = nextCal.timeInMillis
+            val inRange = financeTransactions.filter { it.transactionDateMillis in start until end }
+            val bar = FinanceChartBar(
+                label = label,
+                income = inRange.filter { it.typeEnum == FinanceType.PEMASUKAN }.sumOf { it.amount },
+                expense = inRange.filter { it.typeEnum == FinanceType.PENGELUARAN }.sumOf { it.amount }
+            )
+            cal.add(Calendar.MONTH, 1)
+            bar
+        }
+    }
+
+    fun filterTransactionsByPeriod(period: ReportPeriod, offsetPeriods: Int): Pair<String, List<FinanceTransaction>> {
+        val startCal = Calendar.getInstance()
+        startCal.set(Calendar.HOUR_OF_DAY, 0)
+        startCal.set(Calendar.MINUTE, 0)
+        startCal.set(Calendar.SECOND, 0)
+        startCal.set(Calendar.MILLISECOND, 0)
+
+        val endCal = startCal.clone() as Calendar
+
+        when (period) {
+            ReportPeriod.HARIAN -> {
+                startCal.add(Calendar.DAY_OF_YEAR, offsetPeriods)
+                endCal.timeInMillis = startCal.timeInMillis
+                endCal.add(Calendar.DAY_OF_YEAR, 1)
+            }
+            ReportPeriod.MINGGUAN -> {
+                startCal.firstDayOfWeek = Calendar.MONDAY
+                startCal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+                startCal.add(Calendar.WEEK_OF_YEAR, offsetPeriods)
+                endCal.timeInMillis = startCal.timeInMillis
+                endCal.add(Calendar.WEEK_OF_YEAR, 1)
+            }
+            ReportPeriod.BULANAN -> {
+                startCal.set(Calendar.DAY_OF_MONTH, 1)
+                startCal.add(Calendar.MONTH, offsetPeriods)
+                endCal.timeInMillis = startCal.timeInMillis
+                endCal.add(Calendar.MONTH, 1)
+            }
+            ReportPeriod.TAHUNAN -> {
+                startCal.set(Calendar.DAY_OF_YEAR, 1)
+                startCal.add(Calendar.YEAR, offsetPeriods)
+                endCal.timeInMillis = startCal.timeInMillis
+                endCal.add(Calendar.YEAR, 1)
+            }
+        }
+
+        val startMillis = startCal.timeInMillis
+        val endMillis = endCal.timeInMillis
+        val label = when (period) {
+            ReportPeriod.HARIAN -> FormatUtils.formatDateMillis(startMillis)
+            ReportPeriod.MINGGUAN -> "${FormatUtils.formatDayMonth(startMillis)} - ${FormatUtils.formatDayMonth(endMillis - 1L)}"
+            ReportPeriod.BULANAN -> FormatUtils.formatMonthYear(startMillis)
+            ReportPeriod.TAHUNAN -> startCal.get(Calendar.YEAR).toString()
+        }
+        val list = financeTransactions.filter { it.transactionDateMillis in startMillis until endMillis }
+        return label to list
+    }
+
+    fun topExpenseCategories(list: List<FinanceTransaction>): List<ExpenseCategoryBreakdown> {
+        val expenses = list.filter { it.typeEnum == FinanceType.PENGELUARAN }
+        val total = expenses.sumOf { it.amount }.coerceAtLeast(1L)
+        return expenses
+            .groupBy { it.categoryEnum }
+            .map { (cat, items) ->
+                val sum = items.sumOf { it.amount }
+                ExpenseCategoryBreakdown(
+                    category = cat,
+                    amount = sum,
+                    percentage = (sum.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                )
+            }
+            .sortedByDescending { it.amount }
+    }
 }
 
 class GateViewModel(
     private val repository: GateRepository
 ) : ViewModel() {
 
-    val workspaceState: StateFlow<GateWorkspaceData> = combine(
+    private val coreCombined = combine(
         repository.observeWorkers(),
         repository.observeWorkOrders(),
         repository.observeProgressReports(),
@@ -77,6 +221,13 @@ class GateViewModel(
             ),
             payrollEntries = payrolls
         )
+    }
+
+    val workspaceState: StateFlow<GateWorkspaceData> = combine(
+        coreCombined,
+        repository.observeFinanceTransactions()
+    ) { core, finances ->
+        core.copy(financeTransactions = finances)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000L),
@@ -106,6 +257,10 @@ class GateViewModel(
 
     fun clearStatusMessage() {
         _statusMessage.value = null
+    }
+
+    fun postMessage(message: String) {
+        _statusMessage.value = message
     }
 
     fun setStageFilter(stage: OrderStage?) {
@@ -225,7 +380,7 @@ class GateViewModel(
     }
 
     fun settlePayrollEntry(entryId: String) {
-        runMutation("Status ditandai Lunas") {
+        runMutation("Status ditandai Lunas & tercatat di Keuangan") {
             repository.settlePayrollEntry(entryId)
         }
     }
@@ -233,6 +388,32 @@ class GateViewModel(
     fun deletePayrollEntry(entryId: String) {
         runMutation("Catatan upah dihapus") {
             repository.deletePayrollEntry(entryId)
+        }
+    }
+
+    fun saveFinanceTransaction(
+        tx: FinanceTransaction,
+        stockDeltaForMaterial: Double = 0.0,
+        onSuccess: () -> Unit = {}
+    ) {
+        val msg = if (tx.id.isBlank()) "Transaksi keuangan tersimpan" else "Transaksi keuangan diperbarui"
+        runMutation(msg, onSuccess) {
+            repository.saveFinanceTransaction(tx, stockDeltaForMaterial).map { }
+        }
+    }
+
+    fun deleteFinanceTransaction(transactionId: String) {
+        runMutation("Transaksi keuangan dihapus") {
+            repository.deleteFinanceTransaction(transactionId)
+        }
+    }
+
+    suspend fun buildBackupSnapshot(): Result<GateBackupSnapshot> =
+        repository.createBackupSnapshot()
+
+    fun restoreBackupSnapshot(snapshot: GateBackupSnapshot, onSuccess: () -> Unit = {}) {
+        runMutation("Backup berhasil dipulihkan", onSuccess) {
+            repository.restoreBackupSnapshot(snapshot)
         }
     }
 

@@ -75,6 +75,64 @@ enum class PayrollEntryType(val label: String) {
     }
 }
 
+enum class FinanceType(val label: String) {
+    PEMASUKAN("Pemasukan"),
+    PENGELUARAN("Pengeluaran");
+
+    companion object {
+        fun fromRaw(raw: String): FinanceType =
+            entries.firstOrNull { it.name == raw } ?: PEMASUKAN
+    }
+}
+
+enum class FinanceCategory(val label: String, val type: FinanceType) {
+    // Pemasukan
+    DP_PELANGGAN("DP Pelanggan", FinanceType.PEMASUKAN),
+    PEMBAYARAN_PEKERJAAN("Pembayaran Pekerjaan", FinanceType.PEMASUKAN),
+    PELUNASAN_ORDER("Pelunasan Order", FinanceType.PEMASUKAN),
+    PENJUALAN_BAHAN("Penjualan Bahan", FinanceType.PEMASUKAN),
+    PEMASUKAN_LAINNYA("Pemasukan Lainnya", FinanceType.PEMASUKAN),
+
+    // Pengeluaran
+    PEMBELIAN_BAHAN("Pembelian Bahan", FinanceType.PENGELUARAN),
+    TRANSPORTASI_BENSIN("Transportasi & Bensin", FinanceType.PENGELUARAN),
+    LISTRIK_AIR("Listrik & Air", FinanceType.PENGELUARAN),
+    KONSUMSI_PEGAWAI("Konsumsi Pegawai", FinanceType.PENGELUARAN),
+    OPERASIONAL_BENGKEL("Operasional Bengkel", FinanceType.PENGELUARAN),
+    UPAH_PEGAWAI("Upah Pegawai", FinanceType.PENGELUARAN),
+    BIAYA_LAINNYA("Biaya Lainnya", FinanceType.PENGELUARAN);
+
+    companion object {
+        fun fromRaw(raw: String): FinanceCategory =
+            entries.firstOrNull { it.name == raw } ?: PEMASUKAN_LAINNYA
+
+        fun incomeCategories(): List<FinanceCategory> =
+            entries.filter { it.type == FinanceType.PEMASUKAN }
+
+        fun expenseCategories(): List<FinanceCategory> =
+            entries.filter { it.type == FinanceType.PENGELUARAN }
+    }
+}
+
+enum class PaymentMethod(val label: String) {
+    TUNAI("Tunai"),
+    TRANSFER_BANK("Transfer Bank"),
+    QRIS("QRIS"),
+    LAINNYA("Lainnya");
+
+    companion object {
+        fun fromRaw(raw: String): PaymentMethod =
+            entries.firstOrNull { it.name == raw } ?: TUNAI
+    }
+}
+
+enum class ReportPeriod(val label: String) {
+    HARIAN("Harian"),
+    MINGGUAN("Mingguan"),
+    BULANAN("Bulanan"),
+    TAHUNAN("Tahunan")
+}
+
 @Entity(tableName = "workers")
 data class Worker(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -156,6 +214,7 @@ data class PayrollEntry(
     val entryType: String = PayrollEntryType.UPAH_HARIAN.name,
     val amount: Long = 0L,
     val quantityLabel: String = "",
+    val orderId: String = "",
     val orderRefTitle: String = "",
     val note: String = "",
     val settled: Boolean = false,
@@ -164,6 +223,30 @@ data class PayrollEntry(
     val updatedAt: Long = System.currentTimeMillis()
 ) {
     val typeEnum: PayrollEntryType get() = PayrollEntryType.fromRaw(entryType)
+}
+
+@Entity(tableName = "finance_transactions")
+data class FinanceTransaction(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val type: String = FinanceType.PEMASUKAN.name,
+    val category: String = FinanceCategory.DP_PELANGGAN.name,
+    val amount: Long = 0L,
+    val transactionDateMillis: Long = System.currentTimeMillis(),
+    val paymentMethod: String = PaymentMethod.TUNAI.name,
+    val orderId: String = "",
+    val orderCode: String = "",
+    val orderTitle: String = "",
+    val materialId: String = "",
+    val materialName: String = "",
+    val linkedPayrollId: String = "",
+    val note: String = "",
+    val proofPhotoBase64: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+) {
+    val typeEnum: FinanceType get() = FinanceType.fromRaw(type)
+    val categoryEnum: FinanceCategory get() = FinanceCategory.fromRaw(category)
+    val paymentMethodEnum: PaymentMethod get() = PaymentMethod.fromRaw(paymentMethod)
 }
 
 data class WorkerPayrollSummary(
@@ -176,3 +259,36 @@ data class WorkerPayrollSummary(
 ) {
     val activeKasbonBalance: Long get() = (totalKasbon - totalKasbonRepaid).coerceAtLeast(0L)
 }
+
+data class ProjectFinanceSummary(
+    val order: WorkOrder,
+    val customerPayments: Long,
+    val materialCosts: Long,
+    val laborCosts: Long,
+    val operationalCosts: Long
+) {
+    val totalCosts: Long get() = materialCosts + laborCosts + operationalCosts
+    val profit: Long get() = customerPayments - totalCosts
+    val transactionCount: Int get() = 0 // derived separately if needed
+}
+
+data class ExpenseCategoryBreakdown(
+    val category: FinanceCategory,
+    val amount: Long,
+    val percentage: Float
+)
+
+data class FinanceChartBar(
+    val label: String,
+    val income: Long,
+    val expense: Long
+)
+
+data class GateBackupSnapshot(
+    val workers: List<Worker>,
+    val workOrders: List<WorkOrder>,
+    val progressReports: List<ProgressReport>,
+    val materials: List<MaterialItem>,
+    val payrollEntries: List<PayrollEntry>,
+    val financeTransactions: List<FinanceTransaction>
+)

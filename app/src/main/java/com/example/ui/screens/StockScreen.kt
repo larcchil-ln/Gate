@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,18 +20,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -51,9 +52,18 @@ import androidx.compose.ui.unit.dp
 import com.example.model.MaterialCategory
 import com.example.model.MaterialItem
 import com.example.ui.components.EmptyWorkshopState
-import com.example.ui.theme.AlertCrimson
+import com.example.ui.components.GateCard
+import com.example.ui.theme.GateBackground
+import com.example.ui.theme.GateCharcoal
+import com.example.ui.theme.GateDanger
+import com.example.ui.theme.GateDangerSoft
+import com.example.ui.theme.GateDangerText
+import com.example.ui.theme.GateDarkGreen
+import com.example.ui.theme.GateEmerald
+import com.example.ui.theme.GateSurfaceVariant
+import com.example.ui.theme.GateTextPrimary
+import com.example.ui.theme.GateTextSecondary
 import com.example.ui.theme.JetBrainsMonoFamily
-import com.example.ui.theme.StageSelesaiColor
 import com.example.util.FormatUtils
 
 @Composable
@@ -75,10 +85,13 @@ fun StockScreen(
     }
 
     Scaffold(
+        containerColor = GateBackground,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showCreateDialog = true },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                containerColor = GateEmerald,
+                contentColor = GateCharcoal,
+                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                 text = { Text("Tambah Bahan") },
                 modifier = Modifier.testTag("fab_add_material")
             )
@@ -87,39 +100,47 @@ fun StockScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(GateBackground)
                 .padding(innerPadding)
         ) {
-            if (lowStockItems.isNotEmpty()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, AlertCrimson.copy(alpha = 0.45f)),
+            AnimatedVisibility(visible = lowStockItems.isNotEmpty()) {
+                GateCard(
+                    containerColor = GateDangerSoft,
+                    borderColor = GateDanger.copy(alpha = 0.28f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(horizontal = 18.dp, vertical = 12.dp)
                         .testTag("stock_warning_card")
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Filled.Warning,
-                            contentDescription = "Peringatan stok menipis",
-                            tint = AlertCrimson,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(GateDanger.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.WarningAmber,
+                                contentDescription = "Peringatan stok menipis",
+                                tint = GateDanger,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
                                 text = "Peringatan: ${lowStockItems.size} Bahan Menipis",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                                color = GateDangerText
                             )
                             Text(
                                 text = lowStockItems.joinToString(" • ") { it.name },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                                color = GateDangerText.copy(alpha = 0.85f),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -131,7 +152,7 @@ fun StockScreen(
             Row(
                 modifier = Modifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
@@ -164,7 +185,7 @@ fun StockScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 88.dp),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 92.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(filtered, key = { it.id }) { item ->
@@ -214,19 +235,16 @@ private fun MaterialStockCard(
     onDelete: () -> Unit
 ) {
     val isLow = item.lowStock
-    val statusColor = if (isLow) AlertCrimson else StageSelesaiColor
+    val statusColor = if (isLow) GateDanger else GateDarkGreen
+    val indicatorColor = if (isLow) GateDanger else GateEmerald
     val targetFull = (item.minThreshold * 2.0).coerceAtLeast(10.0)
     val progress = (item.quantity / targetFull).toFloat().coerceIn(0f, 1f)
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            width = if (isLow) 1.5.dp else 1.dp,
-            color = if (isLow) AlertCrimson.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-        ),
+    GateCard(
+        borderColor = if (isLow) GateDanger.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -235,56 +253,58 @@ private fun MaterialStockCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(6.dp)
+                            color = GateBackground,
+                            shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
                                 text = item.categoryEnum.label,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                color = GateTextSecondary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                         if (isLow) {
                             Spacer(Modifier.width(6.dp))
                             Surface(
-                                color = AlertCrimson.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(6.dp)
+                                color = GateDangerSoft,
+                                shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
                                     text = "MENIPIS",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = AlertCrimson,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    color = GateDangerText,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = item.name,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        color = GateTextPrimary
                     )
                     if (item.storageLocation.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = "Lokasi: ${item.storageLocation}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GateTextSecondary
                         )
                     }
                 }
 
                 Row {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Edit ${item.name}", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Edit, contentDescription = "Edit ${item.name}", tint = GateTextSecondary, modifier = Modifier.size(19.dp))
                     }
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Hapus ${item.name}", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Delete, contentDescription = "Hapus ${item.name}", tint = GateTextSecondary, modifier = Modifier.size(19.dp))
                     }
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -301,23 +321,23 @@ private fun MaterialStockCard(
                 )
                 Text(
                     text = "Min: ${FormatUtils.formatQuantity(item.minThreshold)} ${item.unit}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GateTextSecondary
                 )
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(
                 progress = { progress },
-                color = statusColor,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                color = indicatorColor,
+                trackColor = GateSurfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(7.dp)
                     .clip(RoundedCornerShape(4.dp))
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -326,20 +346,28 @@ private fun MaterialStockCard(
                 FilledTonalIconButton(
                     onClick = onMinusOne,
                     enabled = item.quantity > 0.0,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = GateBackground,
+                        contentColor = GateTextPrimary
+                    ),
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Filled.Remove, contentDescription = "Kurangi stok 1")
+                    Icon(Icons.Rounded.Remove, contentDescription = "Kurangi stok 1")
                 }
                 Spacer(Modifier.width(8.dp))
                 FilledTonalIconButton(
                     onClick = onPlusOne,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = GateEmerald,
+                        contentColor = GateCharcoal
+                    ),
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Tambah stok 1")
+                    Icon(Icons.Rounded.Add, contentDescription = "Tambah stok 1")
                 }
                 Spacer(Modifier.width(8.dp))
                 TextButton(onClick = onPlusFive) {
-                    Text("+5 ${item.unit}")
+                    Text("+5 ${item.unit}", color = GateDarkGreen)
                 }
             }
         }

@@ -9,11 +9,24 @@ object FormatUtils {
     private val indonesiaLocale = Locale.forLanguageTag("id-ID")
     private val currencyFormat = NumberFormat.getNumberInstance(indonesiaLocale)
     private val shortDateFormat = SimpleDateFormat("dd MMM yyyy", indonesiaLocale)
+    private val dayMonthFormat = SimpleDateFormat("dd MMM", indonesiaLocale)
+    private val monthYearFormat = SimpleDateFormat("MMM yy", indonesiaLocale)
     private val dateTimeFormat = SimpleDateFormat("dd MMM, HH:mm", indonesiaLocale)
 
     fun formatRupiah(amount: Long): String {
         val prefix = if (amount < 0) "-Rp " else "Rp "
         return prefix + currencyFormat.format(kotlin.math.abs(amount))
+    }
+
+    fun formatCompactRupiah(amount: Long): String {
+        val abs = kotlin.math.abs(amount)
+        val sign = if (amount < 0) "-" else ""
+        return when {
+            abs >= 1_000_000_000L -> "${sign}${String.format(Locale.US, "%.1fM", abs / 1_000_000_000.0)}"
+            abs >= 1_000_000L -> "${sign}${String.format(Locale.US, "%.1fJt", abs / 1_000_000.0)}"
+            abs >= 1_000L -> "${sign}${abs / 1_000L}Rb"
+            else -> "$sign$abs"
+        }
     }
 
     fun formatDimensionCm(widthCm: Double, heightCm: Double): String {
@@ -28,6 +41,12 @@ object FormatUtils {
     }
 
     fun formatTodayLabel(): String = shortDateFormat.format(Date())
+
+    fun formatDateMillis(epochMillis: Long): String = shortDateFormat.format(Date(epochMillis))
+
+    fun formatDayMonth(epochMillis: Long): String = dayMonthFormat.format(Date(epochMillis))
+
+    fun formatMonthYear(epochMillis: Long): String = monthYearFormat.format(Date(epochMillis))
 
     fun formatTimestamp(epochMillis: Long): String {
         if (epochMillis <= 0L) return "Baru saja"
