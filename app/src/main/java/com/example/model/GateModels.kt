@@ -67,7 +67,7 @@ enum class PayrollEntryType(val label: String) {
     UPAH_HARIAN("Upah Harian"),
     UPAH_BORONGAN("Upah Borongan"),
     KASBON("Kasbon"),
-    BAYAR_KASBON("Potong/Bayar Kasbon");
+    BAYAR_KASBON("Kembalikan Kasbon (Tunai)");
 
     companion object {
         fun fromRaw(raw: String): PayrollEntryType =
@@ -177,27 +177,30 @@ data class WorkOrder(
 ) {
     val stageEnum: OrderStage get() = OrderStage.fromRaw(stage)
     val areaSqMeters: Double get() = (widthCm / 100.0) * (heightCm / 100.0)
-    val effectiveLeadId: String get() = projectLeadId.ifBlank { assigneeId }
-    val effectiveLeadName: String get() = projectLeadName.ifBlank { assigneeName }
+    // Pemegang proyek = pemberi job / pemimpin kerjaan (bukan pegawai bengkel), hanya berupa nama.
+    val effectiveLeadName: String get() = projectLeadName.trim()
+    val leadDisplay: String get() = effectiveLeadName.ifBlank { "-" }
+
+    // Tim pekerja = pegawai bengkel yang mengerjakan. assigneeId hanya fallback data lama.
     val teamWorkerIdList: List<String>
         get() = teamWorkerIds.split(",")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .ifEmpty { listOfNotNull(effectiveLeadId.takeIf { it.isNotBlank() }) }
+            .ifEmpty { listOfNotNull(assigneeId.takeIf { it.isNotBlank() }) }
     val teamWorkerNameList: List<String>
         get() = teamWorkerNames.split(",")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .ifEmpty { listOfNotNull(effectiveLeadName.takeIf { it.isNotBlank() && it != "Tim Bengkel" }) }
+            .ifEmpty {
+                listOfNotNull(
+                    assigneeName.takeIf { assigneeId.isNotBlank() && it.isNotBlank() && it != "Tim Bengkel" }
+                )
+            }
     val locationPhotos: List<String>
         get() = com.example.util.PhotoEncodingHelper.decodePhotoList(locationPhotoBase64)
 
     fun involvesWorker(workerId: String): Boolean =
-        workerId.isNotBlank() && (
-            projectLeadId == workerId ||
-                assigneeId == workerId ||
-                teamWorkerIdList.contains(workerId)
-            )
+        workerId.isNotBlank() && teamWorkerIdList.contains(workerId)
 }
 
 @Entity(tableName = "progress_reports")
@@ -283,7 +286,6 @@ data class WorkerPayrollSummary(
     val totalKasbonRepaid: Long,
     val netTakeHome: Long,
     val unsettledCount: Int,
-    val activeLeadProjectCount: Int = 0,
     val activeAssignedOrderCount: Int = 0
 ) {
     val activeKasbonBalance: Long get() = (totalKasbon - totalKasbonRepaid).coerceAtLeast(0L)
