@@ -246,8 +246,9 @@ fun CreateEditOrderDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Pegawai Bengkel yang Mengerjakan (Bisa Pilih Banyak)",
-                        style = MaterialTheme.typography.labelMedium
+                        text = "Pegawai / Tukang",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f)
                     )
                     if (onQuickAddWorker != null) {
                         TextButton(
