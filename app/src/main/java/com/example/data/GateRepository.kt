@@ -55,7 +55,6 @@ class GateRepository(private val dao: GateDao) {
         val cleanCustomer = order.customerName.trim().take(80)
         val cleanAddress = order.address.trim().take(200)
         require(cleanCustomer.isNotEmpty()) { "Nama pelanggan atau proyek wajib diisi." }
-        require(cleanAddress.isNotEmpty()) { "Alamat lokasi wajib diisi." }
 
         val now = System.currentTimeMillis()
         val id = UUID.randomUUID().toString()
@@ -63,11 +62,11 @@ class GateRepository(private val dao: GateDao) {
             "FG-${(now % 900 + 100)}"
         }.take(24)
 
-        val leadId = order.projectLeadId.ifBlank { order.assigneeId }
-        val leadName = order.projectLeadName.ifBlank { order.assigneeName }.trim().take(60)
-        val teamIds = order.teamWorkerIds.trim().ifBlank { leadId }
-        val teamNames = order.teamWorkerNames.trim().ifBlank { leadName.takeIf { it != "Tim Bengkel" }.orEmpty() }
-        val resolvedAssigneeName = leadName.ifEmpty { teamNames.ifEmpty { "Tim Bengkel" } }.take(60)
+        // Pemegang proyek hanya nama (pemberi job), tidak terhubung ke data pegawai.
+        val leadName = order.projectLeadName.trim().take(60)
+        val teamIds = order.teamWorkerIds.trim()
+        val teamNames = order.teamWorkerNames.trim()
+        val resolvedAssigneeName = teamNames.ifEmpty { "Tim Bengkel" }.take(60)
 
         val entity = order.copy(
             id = id,
@@ -76,9 +75,9 @@ class GateRepository(private val dao: GateDao) {
             customerPhone = order.customerPhone.trim().take(25),
             address = cleanAddress,
             stage = OrderStage.fromRaw(order.stage).name,
-            assigneeId = leadId,
+            assigneeId = "",
             assigneeName = resolvedAssigneeName,
-            projectLeadId = leadId,
+            projectLeadId = "",
             projectLeadName = leadName,
             teamWorkerIds = teamIds,
             teamWorkerNames = teamNames,
@@ -101,13 +100,12 @@ class GateRepository(private val dao: GateDao) {
         val cleanCustomer = order.customerName.trim().take(80)
         val cleanAddress = order.address.trim().take(200)
         require(cleanCustomer.isNotEmpty()) { "Nama pelanggan wajib diisi." }
-        require(cleanAddress.isNotEmpty()) { "Alamat wajib diisi." }
 
-        val leadId = order.projectLeadId.ifBlank { order.assigneeId }
-        val leadName = order.projectLeadName.ifBlank { order.assigneeName }.trim().take(60)
-        val teamIds = order.teamWorkerIds.trim().ifBlank { leadId }
-        val teamNames = order.teamWorkerNames.trim().ifBlank { leadName.takeIf { it != "Tim Bengkel" }.orEmpty() }
-        val resolvedAssigneeName = leadName.ifEmpty { teamNames.ifEmpty { "Tim Bengkel" } }.take(60)
+        // Pemegang proyek hanya nama (pemberi job), tidak terhubung ke data pegawai.
+        val leadName = order.projectLeadName.trim().take(60)
+        val teamIds = order.teamWorkerIds.trim()
+        val teamNames = order.teamWorkerNames.trim()
+        val resolvedAssigneeName = teamNames.ifEmpty { "Tim Bengkel" }.take(60)
 
         dao.upsertWorkOrder(
             order.copy(
@@ -116,9 +114,9 @@ class GateRepository(private val dao: GateDao) {
                 customerPhone = order.customerPhone.trim().take(25),
                 address = cleanAddress,
                 stage = OrderStage.fromRaw(order.stage).name,
-                assigneeId = leadId,
+                assigneeId = "",
                 assigneeName = resolvedAssigneeName,
-                projectLeadId = leadId,
+                projectLeadId = "",
                 projectLeadName = leadName,
                 teamWorkerIds = teamIds,
                 teamWorkerNames = teamNames,
@@ -290,31 +288,70 @@ class GateRepository(private val dao: GateDao) {
         if (entry.settled) return@safeRun
 
         val entryType = entry.typeEnum
-        val financeTx = if (
-            (entryType == PayrollEntryType.UPAH_HARIAN || entryType == PayrollEntryType.UPAH_BORONGAN) &&
-            dao.getFinanceByLinkedPayrollId(entryId) == null
-        ) {
+        val isWage = entryType == PayrollEntryType.UPAH_HARIAN || entryType == PayrollEntryType.UPAH_BORONGAN
+
+        var financeTx: FinanceTransaction? = null
+        var kasbonDeduction: PayrollEntry? = null
+        var alsoSettleIds: List<String> = emptyList()
+
+        if (isWage && dao.getFinanceByLinkedPayrollId(entryId) == null) {
             val now = System.currentTimeMillis()
-            val linkedOrder = if (entry.orderId.isNotBlank()) dao.getWorkOrderById(entry.orderId) else null
-            FinanceTransaction(
-                id = UUID.randomUUID().toString(),
-                type = FinanceType.PENGELUARAN.name,
-                category = FinanceCategory.UPAH_PEGAWAI.name,
-                amount = entry.amount,
-                transactionDateMillis = now,
-                paymentMethod = PaymentMethod.TUNAI.name,
-                orderId = linkedOrder?.id ?: entry.orderId,
-                orderCode = linkedOrder?.orderCode ?: "",
-                orderTitle = linkedOrder?.customerName ?: entry.orderRefTitle,
-                linkedPayrollId = entry.id,
-                note = "Upah ${entry.workerName} (${entry.quantityLabel})",
-                createdAt = now,
-                updatedAt = now
-            )
-        } else {
-            null
+
+            // Kasbon yang uangnya sudah diserahkan lebih dulu (sudah tercatat sebagai pengeluaran kas)
+            // dipotong dari upah ini, sehingga kas hanya berkurang sebesar sisa yang dibayarkan sekarang.
+            val open = dao.getUnsettledPayrollByWorker(entry.workerId)
+            val kasbonEntries = open.filter { it.typeEnum == PayrollEntryType.KASBON }
+            val repaidEntries = open.filter { it.typeEnum == PayrollEntryType.BAYAR_KASBON }
+            val outstanding = (kasbonEntries.sumOf { it.amount } - repaidEntries.sumOf { it.amount })
+                .coerceAtLeast(0L)
+            val deduction = minOf(outstanding, entry.amount)
+            val cashOut = entry.amount - deduction
+
+            if (deduction > 0L) {
+                val fullyCleared = outstanding - deduction == 0L
+                kasbonDeduction = PayrollEntry(
+                    id = UUID.randomUUID().toString(),
+                    workerId = entry.workerId,
+                    workerName = entry.workerName,
+                    entryType = PayrollEntryType.BAYAR_KASBON.name,
+                    amount = deduction,
+                    quantityLabel = "Dipotong dari upah",
+                    orderId = entry.orderId,
+                    orderRefTitle = entry.orderRefTitle,
+                    note = "Potong kasbon dari ${entry.quantityLabel.ifBlank { "upah" }}",
+                    settled = fullyCleared,
+                    dateLabel = com.example.util.FormatUtils.formatDateMillis(now),
+                    createdAt = now,
+                    updatedAt = now
+                )
+                if (fullyCleared) {
+                    alsoSettleIds = (kasbonEntries + repaidEntries).map { it.id }
+                }
+            }
+
+            if (cashOut > 0L) {
+                val linkedOrder = if (entry.orderId.isNotBlank()) dao.getWorkOrderById(entry.orderId) else null
+                val deductionNote = if (deduction > 0L) {
+                    " • dipotong kasbon ${com.example.util.FormatUtils.formatRupiah(deduction)}"
+                } else ""
+                financeTx = FinanceTransaction(
+                    id = UUID.randomUUID().toString(),
+                    type = FinanceType.PENGELUARAN.name,
+                    category = FinanceCategory.UPAH_PEGAWAI.name,
+                    amount = cashOut,
+                    transactionDateMillis = now,
+                    paymentMethod = PaymentMethod.TUNAI.name,
+                    orderId = linkedOrder?.id ?: entry.orderId,
+                    orderCode = linkedOrder?.orderCode ?: "",
+                    orderTitle = linkedOrder?.customerName ?: entry.orderRefTitle,
+                    linkedPayrollId = entry.id,
+                    note = "Upah ${entry.workerName} (${entry.quantityLabel})$deductionNote",
+                    createdAt = now,
+                    updatedAt = now
+                )
+            }
         }
-        dao.settlePayrollAndSyncFinance(entryId, financeTx)
+        dao.settlePayrollAndSyncFinance(entryId, financeTx, kasbonDeduction, alsoSettleIds)
     }
 
     suspend fun deletePayrollEntry(entryId: String): Result<Unit> = safeRun {
@@ -411,10 +448,8 @@ class GateRepository(private val dao: GateDao) {
             customerPhone = "0812-9001-3344",
             address = "Jl. Raya Kalimalang No. 88, Bekasi Timur",
             stage = OrderStage.LAS.name,
-            assigneeId = w1.id,
-            assigneeName = w1.name,
-            projectLeadId = w1.id,
-            projectLeadName = w1.name,
+            assigneeName = "${w1.name}, ${w2.name}",
+            projectLeadName = "Ibu Sari",
             teamWorkerIds = "${w1.id},${w2.id}",
             teamWorkerNames = "${w1.name}, ${w2.name}",
             targetDate = "14 Des 2026",

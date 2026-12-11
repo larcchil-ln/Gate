@@ -85,6 +85,9 @@ interface GateDao {
     @Query("SELECT * FROM payroll_entries WHERE id = :entryId LIMIT 1")
     suspend fun getPayrollEntryById(entryId: String): PayrollEntry?
 
+    @Query("SELECT * FROM payroll_entries WHERE workerId = :workerId AND settled = 0")
+    suspend fun getUnsettledPayrollByWorker(workerId: String): List<PayrollEntry>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPayrollEntry(entry: PayrollEntry)
 
@@ -187,10 +190,15 @@ interface GateDao {
     @Transaction
     suspend fun settlePayrollAndSyncFinance(
         entryId: String,
-        financeTx: FinanceTransaction?
+        financeTx: FinanceTransaction?,
+        kasbonDeduction: PayrollEntry?,
+        alsoSettleIds: List<String>
     ) {
         val now = System.currentTimeMillis()
         markPayrollSettled(entryId, now)
+        // Potongan kasbon dari upah: catatan non-tunai (tidak membuat transaksi kas).
+        if (kasbonDeduction != null) insertPayrollEntry(kasbonDeduction)
+        alsoSettleIds.forEach { markPayrollSettled(it, now) }
         if (financeTx != null && getFinanceByLinkedPayrollId(entryId) == null) {
             upsertFinanceTransaction(financeTx)
         }
