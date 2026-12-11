@@ -172,7 +172,7 @@ class MainActivity : FragmentActivity() {
             }
             var themeModeName by rememberSaveable { mutableStateOf(themePrefs.getThemeMode().name) }
             val themeMode = remember(themeModeName) {
-                GateThemeMode.entries.firstOrNull { it.name == themeModeName } ?: GateThemeMode.DARK
+                GateThemeMode.entries.firstOrNull { it.name == themeModeName } ?: GateThemeMode.LIGHT
             }
             val systemDark = isSystemInDarkTheme()
             val isOledDark = when (themeMode) {
