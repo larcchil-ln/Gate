@@ -57,7 +57,6 @@ data class GateWorkspaceData(
                 .filter { !it.settled && it.typeEnum == PayrollEntryType.BAYAR_KASBON }
                 .sumOf { it.amount }
             val activeKasbon = (kasbon - repaid).coerceAtLeast(0L)
-            val activeLeadCount = activeOrders.count { it.effectiveLeadId == worker.id }
             val activeAssignedCount = activeOrders.count { it.involvesWorker(worker.id) }
             WorkerPayrollSummary(
                 worker = worker,
@@ -66,7 +65,6 @@ data class GateWorkspaceData(
                 totalKasbonRepaid = repaid,
                 netTakeHome = earned - activeKasbon,
                 unsettledCount = entries.count { !it.settled },
-                activeLeadProjectCount = activeLeadCount,
                 activeAssignedOrderCount = activeAssignedCount
             )
         }
