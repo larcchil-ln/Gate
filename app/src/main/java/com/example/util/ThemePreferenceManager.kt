@@ -14,9 +14,9 @@ class ThemePreferenceManager(context: Context) {
     fun getThemeMode(): GateThemeMode {
         val stored = prefs.getString(KEY_THEME_MODE, null)
         if (stored != null) {
-            return GateThemeMode.entries.firstOrNull { it.name == stored } ?: GateThemeMode.DARK
+            return GateThemeMode.entries.firstOrNull { it.name == stored } ?: GateThemeMode.LIGHT
         }
-        val legacyDark = prefs.getBoolean(KEY_OLED_DARK, true)
+        val legacyDark = prefs.getBoolean(KEY_OLED_DARK, false)
         return if (legacyDark) GateThemeMode.DARK else GateThemeMode.LIGHT
     }
 
