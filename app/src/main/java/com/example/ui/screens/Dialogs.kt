@@ -43,6 +43,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import com.example.ui.components.GateOutlinedTextField
+import com.example.ui.components.GatePhoneField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -134,14 +136,14 @@ fun CreateEditOrderDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = customerName,
                     onValueChange = { customerName = it; errorText = null },
                     label = { Text("Nama Pelanggan / Proyek *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("order_customer_input")
                 )
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = orderCode,
                     onValueChange = { orderCode = it },
                     label = { Text("Kode Order (opsional, otomatis jika kosong)") },
@@ -180,21 +182,19 @@ fun CreateEditOrderDialog(
                     )
                 }
 
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = address,
                     onValueChange = { address = it; errorText = null },
                     label = { Text("Alamat Pemasangan / Survei (opsional)") },
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth().testTag("order_address_input")
                 )
-                OutlinedTextField(
+                GatePhoneField(
                     value = customerPhone,
                     onValueChange = { customerPhone = it },
-                    label = { Text("No. HP / WhatsApp Pelanggan (opsional)") },
-                    placeholder = { Text("Contoh: 081234567890") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "No. HP / WhatsApp (opsional)",
+                    placeholder = "Contoh: 081234567890",
+                    modifier = Modifier.fillMaxWidth().testTag("order_customer_phone_input")
                 )
 
                 Text("Tahap Kerja", style = MaterialTheme.typography.labelMedium)
@@ -213,7 +213,7 @@ fun CreateEditOrderDialog(
                     text = "Pemegang Proyek (opsional)",
                     style = MaterialTheme.typography.labelMedium
                 )
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = projectLeadName,
                     onValueChange = { projectLeadName = it },
                     label = { Text("Nama pemegang / pemberi job") },
@@ -298,7 +298,7 @@ fun CreateEditOrderDialog(
 
                 Text("Ukuran Awal (cm) • opsional, bisa diisi saat survei", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = widthText,
                         onValueChange = { widthText = it },
                         label = { Text("Lebar (cm)") },
@@ -306,7 +306,7 @@ fun CreateEditOrderDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = heightText,
                         onValueChange = { heightText = it },
                         label = { Text("Tinggi (cm)") },
@@ -316,7 +316,7 @@ fun CreateEditOrderDialog(
                     )
                 }
 
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = gateModel,
                     onValueChange = { gateModel = it },
                     label = { Text("Model & Ketebalan Daun") },
@@ -324,14 +324,14 @@ fun CreateEditOrderDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = railType,
                         onValueChange = { railType = it },
                         label = { Text("Jenis Rel") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = openingSide,
                         onValueChange = { openingSide = it },
                         label = { Text("Arah Buka") },
@@ -339,7 +339,7 @@ fun CreateEditOrderDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = surveyNotes,
                     onValueChange = { surveyNotes = it },
                     label = { Text("Catatan Lapangan / Bengkel (opsional)") },
@@ -494,7 +494,7 @@ fun EditSurveyDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = widthText,
                         onValueChange = { widthText = it },
                         label = { Text("Lebar (cm)") },
@@ -502,7 +502,7 @@ fun EditSurveyDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f).testTag("survey_width_input")
                     )
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = heightText,
                         onValueChange = { heightText = it },
                         label = { Text("Tinggi (cm)") },
@@ -532,7 +532,7 @@ fun EditSurveyDialog(
                         )
                     }
                 }
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = gateModel,
                     onValueChange = { gateModel = it },
                     label = { Text("Spesifikasi Model") },
@@ -560,7 +560,7 @@ fun EditSurveyDialog(
                     }
                 }
 
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = surveyNotes,
                     onValueChange = { surveyNotes = it },
                     label = { Text("Catatan Teknis (opsional): lantai, kolom, tumpuk daun") },
@@ -707,14 +707,14 @@ fun AddProgressReportDialog(
                         }
                     }
                 }
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = workerName,
                     onValueChange = { workerName = it },
                     label = { Text("Nama Pegawai") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = note,
                     onValueChange = { note = it; errorText = null },
                     label = { Text("Catatan Hasil Kerja / Pemasangan *") },
@@ -878,7 +878,7 @@ fun AddEditMaterialDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = name,
                     onValueChange = { name = it; errorText = null },
                     label = { Text("Nama Bahan *") },
@@ -897,7 +897,7 @@ fun AddEditMaterialDialog(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = quantityText,
                         onValueChange = { quantityText = it },
                         label = { Text("Stok Saat Ini *") },
@@ -905,7 +905,7 @@ fun AddEditMaterialDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = minThresholdText,
                         onValueChange = { minThresholdText = it },
                         label = { Text("Batas Minimum *") },
@@ -915,7 +915,7 @@ fun AddEditMaterialDialog(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = unit,
                         onValueChange = { unit = it },
                         label = { Text("Satuan *") },
@@ -923,7 +923,7 @@ fun AddEditMaterialDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = storageLocation,
                         onValueChange = { storageLocation = it },
                         label = { Text("Lokasi Rak") },
@@ -991,7 +991,7 @@ fun AddEditWorkerDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = name,
                     onValueChange = { name = it; errorText = null },
                     label = { Text("Nama Pegawai *") },
@@ -1018,7 +1018,7 @@ fun AddEditWorkerDialog(
                         )
                     }
                 }
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = baseRateText,
                     onValueChange = { baseRateText = it },
                     label = {
@@ -1031,13 +1031,11 @@ fun AddEditWorkerDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                GatePhoneField(
                     value = phone,
                     onValueChange = { phone = it },
-                    label = { Text("No. HP / WhatsApp") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "No. HP / WhatsApp",
+                    modifier = Modifier.fillMaxWidth().testTag("worker_phone_input")
                 )
                 if (errorText != null) {
                     Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -1151,7 +1149,7 @@ fun AddPayrollEntryDialog(
 
                 if (isWageType) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
+                        GateOutlinedTextField(
                             value = unitCountText,
                             onValueChange = { unitCountText = it },
                             label = {
@@ -1161,7 +1159,7 @@ fun AddPayrollEntryDialog(
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                        OutlinedTextField(
+                        GateOutlinedTextField(
                             value = rateText,
                             onValueChange = { rateText = it },
                             label = { Text("Tarif (Rp)") },
@@ -1185,7 +1183,7 @@ fun AddPayrollEntryDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = manualAmountText,
                         onValueChange = { manualAmountText = it; errorText = null },
                         label = { Text("Nominal (Rp) *") },
@@ -1248,14 +1246,14 @@ fun AddPayrollEntryDialog(
                     }
                 }
 
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = dateLabel,
                     onValueChange = { dateLabel = it },
                     label = { Text("Tanggal") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
                     label = { Text("Keterangan") },

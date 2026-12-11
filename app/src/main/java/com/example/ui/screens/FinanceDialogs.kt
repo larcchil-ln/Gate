@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import com.example.ui.components.GateOutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -227,7 +228,7 @@ fun AddEditFinanceDialog(
                 }
 
                 val colors = GateThemeColors.current
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = amountText,
                     onValueChange = { raw ->
                         amountText = raw.filter { it.isDigit() }
@@ -327,7 +328,7 @@ fun AddEditFinanceDialog(
                         } else {
                             "Kurangi stok otomatis ($matUnit)"
                         }
-                        OutlinedTextField(
+                        GateOutlinedTextField(
                             value = stockQtyText,
                             onValueChange = { stockQtyText = it },
                             label = { Text("$actionHint - Opsional") },
@@ -338,7 +339,7 @@ fun AddEditFinanceDialog(
                     }
                 }
 
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
                     label = { Text("Keterangan") },
@@ -550,7 +551,7 @@ fun ChangeAdminPinDialog(
                     color = colors.textSecondary
                 )
                 if (hasExisting) {
-                    OutlinedTextField(
+                    GateOutlinedTextField(
                         value = currentPin,
                         onValueChange = { currentPin = it.filter { c -> c.isDigit() }.take(8); errorText = null },
                         label = { Text("PIN Lama") },
@@ -560,7 +561,7 @@ fun ChangeAdminPinDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = newPin,
                     onValueChange = { newPin = it.filter { c -> c.isDigit() }.take(8); errorText = null },
                     label = { Text("PIN Baru (4–8 angka)") },
@@ -569,7 +570,7 @@ fun ChangeAdminPinDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                GateOutlinedTextField(
                     value = confirmPin,
                     onValueChange = { confirmPin = it.filter { c -> c.isDigit() }.take(8); errorText = null },
                     label = { Text("Ulangi PIN Baru") },

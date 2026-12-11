@@ -178,7 +178,7 @@ fun DashboardScreen(
                         )
                     } else {
                         Image(
-                            painter = painterResource(id = R.drawable.img_workshop_banner),
+                            painter = painterResource(id = R.drawable.img_default_wallpaper),
                             contentDescription = "Foto bengkel GATE",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -190,8 +190,8 @@ fun DashboardScreen(
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        GateForestDark.copy(alpha = 0.86f),
-                                        GateForestMid.copy(alpha = 0.72f),
+                                        GateForestDark.copy(alpha = 0.74f),
+                                        GateForestMid.copy(alpha = 0.58f),
                                         colors.background.copy(alpha = 0.94f)
                                     )
                                 )

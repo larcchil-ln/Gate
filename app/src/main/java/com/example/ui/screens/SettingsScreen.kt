@@ -667,7 +667,7 @@ private fun WallpaperSettingsDialog(
                         )
                     } else {
                         Image(
-                            painter = painterResource(id = R.drawable.img_workshop_banner),
+                            painter = painterResource(id = R.drawable.img_default_wallpaper),
                             contentDescription = "Wallpaper default bengkel",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
