@@ -1418,7 +1418,7 @@ private fun FinanceProjectBreakdownTab(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = proj.order.address,
+                                    text = proj.order.address.ifBlank { "Alamat belum diisi" },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
                                     maxLines = 1,

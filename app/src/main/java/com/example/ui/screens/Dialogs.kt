@@ -87,6 +87,7 @@ import kotlinx.coroutines.launch
 fun CreateEditOrderDialog(
     initialOrder: WorkOrder? = null,
     workers: List<Worker>,
+    leadNameSuggestions: List<String> = emptyList(),
     onQuickAddWorker: ((Worker, (Worker) -> Unit) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (WorkOrder) -> Unit
@@ -106,20 +107,12 @@ fun CreateEditOrderDialog(
     var showTargetDatePicker by remember { mutableStateOf(false) }
 
     var stage by remember { mutableStateOf(initialOrder?.stageEnum ?: OrderStage.SURVEI) }
-    var projectLeadId by remember {
-        mutableStateOf(
-            initialOrder?.effectiveLeadId?.takeIf { it.isNotBlank() }
-                ?: workers.firstOrNull()?.id.orEmpty()
-        )
-    }
+    // Pemegang proyek = pemberi job / pemimpin kerjaan, cukup nama (bukan pegawai bengkel).
+    var projectLeadName by remember { mutableStateOf(initialOrder?.projectLeadName ?: "") }
     var selectedTeamIds by remember {
-        mutableStateOf(
-            initialOrder?.teamWorkerIdList?.toSet()?.takeIf { it.isNotEmpty() }
-                ?: listOfNotNull(workers.firstOrNull()?.id).toSet()
-        )
+        mutableStateOf(initialOrder?.teamWorkerIdList?.toSet() ?: emptySet())
     }
     var showInlineAddWorker by remember { mutableStateOf(false) }
-    var addWorkerTargetIsLead by remember { mutableStateOf(true) }
 
     var widthText by remember { mutableStateOf(if ((initialOrder?.widthCm ?: 0.0) > 0) initialOrder!!.widthCm.toString() else "") }
     var heightText by remember { mutableStateOf(if ((initialOrder?.heightCm ?: 0.0) > 0) initialOrder!!.heightCm.toString() else "") }
@@ -190,14 +183,14 @@ fun CreateEditOrderDialog(
                 OutlinedTextField(
                     value = address,
                     onValueChange = { address = it; errorText = null },
-                    label = { Text("Alamat Pemasangan / Survei *") },
+                    label = { Text("Alamat Pemasangan / Survei (opsional)") },
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth().testTag("order_address_input")
                 )
                 OutlinedTextField(
                     value = customerPhone,
                     onValueChange = { customerPhone = it },
-                    label = { Text("No. HP / WhatsApp Pelanggan") },
+                    label = { Text("No. HP / WhatsApp Pelanggan (opsional)") },
                     placeholder = { Text("Contoh: 081234567890") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
@@ -215,57 +208,32 @@ fun CreateEditOrderDialog(
                     }
                 }
 
-                // Pemegang Kerja / Project (PIC)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Pemegang Kerja / Project",
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    if (onQuickAddWorker != null) {
-                        TextButton(
-                            onClick = {
-                                addWorkerTargetIsLead = true
-                                showInlineAddWorker = true
-                            },
-                            modifier = Modifier.testTag("order_quick_add_lead_worker")
-                        ) {
-                            Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Tambah Pegawai", color = colors.accentGreen)
-                        }
-                    }
+                // Pemegang Proyek (pemberi job) - hanya nama, tidak terhubung ke data pegawai
+                Text(
+                    text = "Pemegang Proyek (opsional)",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                OutlinedTextField(
+                    value = projectLeadName,
+                    onValueChange = { projectLeadName = it },
+                    label = { Text("Nama pemegang / pemberi job") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("order_project_lead_input")
+                )
+                val leadChips = remember(leadNameSuggestions, projectLeadName) {
+                    leadNameSuggestions
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() && !it.equals(projectLeadName.trim(), ignoreCase = true) }
+                        .distinctBy { it.lowercase() }
+                        .take(8)
                 }
-                if (workers.isEmpty()) {
-                    Surface(
-                        color = colors.surfaceVariant,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Belum ada data pegawai. Tekan '+ Tambah Pegawai' untuk menambahkan pemegang kerja.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                } else {
+                if (leadChips.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        workers.forEach { worker ->
-                            val isSelected = projectLeadId == worker.id
+                        leadChips.forEach { name ->
                             FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    projectLeadId = worker.id
-                                    selectedTeamIds = selectedTeamIds + worker.id
-                                },
-                                leadingIcon = if (isSelected) {
-                                    { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                } else null,
-                                label = { Text(worker.name) }
+                                selected = false,
+                                onClick = { projectLeadName = name },
+                                label = { Text(name) }
                             )
                         }
                     }
@@ -278,15 +246,12 @@ fun CreateEditOrderDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Pegawai Terlibat (Bisa Pilih Banyak)",
+                        text = "Pegawai Bengkel yang Mengerjakan (Bisa Pilih Banyak)",
                         style = MaterialTheme.typography.labelMedium
                     )
                     if (onQuickAddWorker != null) {
                         TextButton(
-                            onClick = {
-                                addWorkerTargetIsLead = false
-                                showInlineAddWorker = true
-                            },
+                            onClick = { showInlineAddWorker = true },
                             modifier = Modifier.testTag("order_quick_add_team_worker")
                         ) {
                             Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -295,7 +260,20 @@ fun CreateEditOrderDialog(
                         }
                     }
                 }
-                if (workers.isNotEmpty()) {
+                if (workers.isEmpty()) {
+                    Surface(
+                        color = colors.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Belum ada data pegawai. Tekan '+ Tambah' jika ingin menetapkan tim pengerja.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         workers.forEach { worker ->
                             val isMember = selectedTeamIds.contains(worker.id)
@@ -317,7 +295,7 @@ fun CreateEditOrderDialog(
                     }
                 }
 
-                Text("Ukuran Awal (cm)", style = MaterialTheme.typography.labelMedium)
+                Text("Ukuran Awal (cm) • opsional, bisa diisi saat survei", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = widthText,
@@ -363,7 +341,7 @@ fun CreateEditOrderDialog(
                 OutlinedTextField(
                     value = surveyNotes,
                     onValueChange = { surveyNotes = it },
-                    label = { Text("Catatan Lapangan / Bengkel") },
+                    label = { Text("Catatan Lapangan / Bengkel (opsional)") },
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -375,14 +353,11 @@ fun CreateEditOrderDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (customerName.isBlank() || address.isBlank()) {
-                        errorText = "Nama pelanggan dan alamat wajib diisi."
+                    if (customerName.isBlank()) {
+                        errorText = "Nama pelanggan / proyek wajib diisi."
                         return@Button
                     }
-                    val leadWorker = workers.firstOrNull { it.id == projectLeadId }
-                        ?: workers.firstOrNull { selectedTeamIds.contains(it.id) }
-                    val finalTeamIds = (selectedTeamIds + listOfNotNull(leadWorker?.id)).toList()
-                    val teamWorkers = finalTeamIds.mapNotNull { id -> workers.firstOrNull { it.id == id } }
+                    val teamWorkers = workers.filter { selectedTeamIds.contains(it.id) }
                     val teamIdsCsv = teamWorkers.joinToString(",") { it.id }
                     val teamNamesCsv = teamWorkers.joinToString(", ") { it.name }
 
@@ -395,10 +370,10 @@ fun CreateEditOrderDialog(
                             customerPhone = customerPhone.trim(),
                             address = address.trim(),
                             stage = stage.name,
-                            assigneeId = leadWorker?.id ?: "",
-                            assigneeName = leadWorker?.name ?: (initialOrder?.assigneeName ?: "Tim Bengkel"),
-                            projectLeadId = leadWorker?.id ?: "",
-                            projectLeadName = leadWorker?.name ?: (initialOrder?.projectLeadName ?: ""),
+                            assigneeId = "",
+                            assigneeName = teamNamesCsv.ifBlank { "Tim Bengkel" },
+                            projectLeadId = "",
+                            projectLeadName = projectLeadName.trim(),
                             teamWorkerIds = teamIdsCsv,
                             teamWorkerNames = teamNamesCsv,
                             targetDate = targetDate.trim(),
@@ -450,9 +425,6 @@ fun CreateEditOrderDialog(
             onDismiss = { showInlineAddWorker = false },
             onSave = { newWorker ->
                 onQuickAddWorker(newWorker) { saved ->
-                    if (addWorkerTargetIsLead || projectLeadId.isBlank()) {
-                        projectLeadId = saved.id
-                    }
                     selectedTeamIds = selectedTeamIds + saved.id
                     showInlineAddWorker = false
                 }
@@ -590,7 +562,7 @@ fun EditSurveyDialog(
                 OutlinedTextField(
                     value = surveyNotes,
                     onValueChange = { surveyNotes = it },
-                    label = { Text("Catatan Teknis (lantai, kolom, tumpuk daun)") },
+                    label = { Text("Catatan Teknis (opsional): lantai, kolom, tumpuk daun") },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -666,7 +638,7 @@ fun AddProgressReportDialog(
     val colors = GateThemeColors.current
     val defaultNextStage = order.stageEnum.nextStageOrNull() ?: order.stageEnum
     var selectedStage by remember { mutableStateOf(defaultNextStage) }
-    var workerName by remember { mutableStateOf(order.effectiveLeadName) }
+    var workerName by remember { mutableStateOf(order.teamWorkerNameList.firstOrNull().orEmpty()) }
     var note by remember { mutableStateOf("") }
     var photoList by remember { mutableStateOf<List<String>>(emptyList()) }
     var isEncodingPhoto by remember { mutableStateOf(false) }
@@ -1203,6 +1175,15 @@ fun AddPayrollEntryDialog(
                         color = colors.accentGreen
                     )
                 } else {
+                    Text(
+                        text = if (entryType == PayrollEntryType.KASBON) {
+                            "Uang diserahkan sekarang, jadi kas langsung berkurang. Saat upah pegawai ini dilunasi, kasbon otomatis dipotong dan kas hanya berkurang sebesar sisanya."
+                        } else {
+                            "Khusus jika pegawai mengembalikan uang tunai (kas bertambah). Potongan dari upah tidak perlu dicatat di sini, otomatis saat upah dilunasi."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
                     OutlinedTextField(
                         value = manualAmountText,
                         onValueChange = { manualAmountText = it; errorText = null },
@@ -1231,12 +1212,6 @@ fun AddPayrollEntryDialog(
                                     } else {
                                         orderRefId = o.id
                                         orderRefTitle = o.customerName
-                                        if (!o.involvesWorker(selectedWorker?.id.orEmpty()) && o.effectiveLeadId.isNotBlank()) {
-                                            workers.firstOrNull { it.id == o.effectiveLeadId }?.let { lead ->
-                                                selectedWorker = lead
-                                                rateText = lead.baseRate.toString()
-                                            }
-                                        }
                                     }
                                 },
                                 label = {
@@ -1257,7 +1232,12 @@ fun AddPayrollEntryDialog(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "Pemegang: ${chosenOrder.effectiveLeadName} • Tim: ${chosenOrder.teamWorkerNameList.joinToString(", ").ifBlank { chosenOrder.effectiveLeadName }}",
+                                    text = buildString {
+                                        if (chosenOrder.effectiveLeadName.isNotBlank()) {
+                                            append("Pemegang: ${chosenOrder.effectiveLeadName} • ")
+                                        }
+                                        append("Tim: ${chosenOrder.teamWorkerNameList.joinToString(", ").ifBlank { "-" }}")
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.accentGreen,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -1302,7 +1282,7 @@ fun AddPayrollEntryDialog(
                         PayrollEntryType.UPAH_HARIAN -> "$unitCountText hari × ${FormatUtils.formatRupiah(rateText.toLongOrNull() ?: 0L)}"
                         PayrollEntryType.UPAH_BORONGAN -> "$unitCountText m² × ${FormatUtils.formatRupiah(rateText.toLongOrNull() ?: 0L)}"
                         PayrollEntryType.KASBON -> "Pinjaman kasbon"
-                        PayrollEntryType.BAYAR_KASBON -> "Pelunasan kasbon"
+                        PayrollEntryType.BAYAR_KASBON -> "Pengembalian kasbon tunai"
                     }
                     onSave(
                         PayrollEntry(

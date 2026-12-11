@@ -380,7 +380,7 @@ private fun WorkOrderCard(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = order.address,
+                    text = order.address.ifBlank { "Alamat belum diisi" },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                     maxLines = 2,
@@ -485,7 +485,7 @@ private fun WorkOrderCard(
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = "Pemegang: ${order.effectiveLeadName}",
+                            text = "Pemegang: ${order.leadDisplay}",
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.accentGreen,
                             maxLines = 1,

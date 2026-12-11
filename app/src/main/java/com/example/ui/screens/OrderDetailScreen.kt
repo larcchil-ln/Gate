@@ -83,6 +83,7 @@ fun OrderDetailScreen(
     order: WorkOrder?,
     reports: List<ProgressReport>,
     workers: List<Worker>,
+    leadNameSuggestions: List<String> = emptyList(),
     onBack: () -> Unit,
     onUpdateOrder: (WorkOrder) -> Unit,
     onQuickAddWorker: (Worker, (Worker) -> Unit) -> Unit,
@@ -153,7 +154,7 @@ fun OrderDetailScreen(
         ) {
             GateEmeraldTopHeader(
                 title = order.customerName,
-                subtitle = "${order.orderCode} • Pemegang: ${order.effectiveLeadName}",
+                subtitle = "${order.orderCode} • Pemegang: ${order.leadDisplay}",
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("detail_back_button")) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = GateWhite)
@@ -251,13 +252,13 @@ fun OrderDetailScreen(
                                 Row(verticalAlignment = Alignment.Top) {
                                     Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = colors.accentGreen, modifier = Modifier.size(19.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text(order.address, style = MaterialTheme.typography.bodyMedium)
+                                    Text(order.address.ifBlank { "Alamat belum diisi" }, style = MaterialTheme.typography.bodyMedium)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.Person, contentDescription = null, tint = colors.accentGreen, modifier = Modifier.size(19.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = "Pemegang Proyek: ${order.effectiveLeadName}",
+                                        text = "Pemegang Proyek: ${order.leadDisplay}",
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
                                     )
                                 }
@@ -284,6 +285,7 @@ fun OrderDetailScreen(
                                 val waUrl = FormatUtils.formatWhatsAppUrl(order.customerPhone)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
+                                        enabled = order.address.isNotBlank(),
                                         onClick = {
                                             val mapIntent = Intent(
                                                 Intent.ACTION_VIEW,
@@ -425,17 +427,17 @@ fun OrderDetailScreen(
                         ) {
                             DimensionMetricCard(
                                 label = "LEBAR BUKAAN",
-                                value = "${FormatUtils.formatQuantity(order.widthCm)} cm",
+                                value = if (order.widthCm > 0.0) "${FormatUtils.formatQuantity(order.widthCm)} cm" else "-",
                                 modifier = Modifier.weight(1f)
                             )
                             DimensionMetricCard(
                                 label = "TINGGI BUKAAN",
-                                value = "${FormatUtils.formatQuantity(order.heightCm)} cm",
+                                value = if (order.heightCm > 0.0) "${FormatUtils.formatQuantity(order.heightCm)} cm" else "-",
                                 modifier = Modifier.weight(1f)
                             )
                             DimensionMetricCard(
                                 label = "LUAS TOTAL",
-                                value = String.format(Locale.US, "%.2f m²", order.areaSqMeters),
+                                value = if (order.areaSqMeters > 0.0) String.format(Locale.US, "%.2f m²", order.areaSqMeters) else "-",
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -518,6 +520,7 @@ fun OrderDetailScreen(
         CreateEditOrderDialog(
             initialOrder = order,
             workers = workers,
+            leadNameSuggestions = leadNameSuggestions,
             onQuickAddWorker = onQuickAddWorker,
             onDismiss = { showEditOrderDialog = false },
             onSave = { updated ->
