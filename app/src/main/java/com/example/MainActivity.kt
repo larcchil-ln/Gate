@@ -587,6 +587,7 @@ fun GateOfflineShell(
                                 order = order,
                                 reports = orderReports,
                                 workers = data.workers,
+                                leadNameSuggestions = data.workOrders.map { it.projectLeadName },
                                 onBack = { navController.popBackStack() },
                                 onUpdateOrder = { updated -> viewModel.updateWorkOrder(updated) },
                                 onQuickAddWorker = { worker, onSaved ->
@@ -614,6 +615,7 @@ fun GateOfflineShell(
                     if (showCreateOrderDialog) {
                         CreateEditOrderDialog(
                             workers = data.workers,
+                            leadNameSuggestions = data.workOrders.map { it.projectLeadName },
                             onQuickAddWorker = { worker, onSaved ->
                                 viewModel.saveWorker(worker, onSaved)
                             },
