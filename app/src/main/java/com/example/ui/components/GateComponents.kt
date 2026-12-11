@@ -100,17 +100,44 @@ fun GateCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = GateThemeColors.current
+    val shape = RoundedCornerShape(20.dp)
     val resolvedContainer = containerColor ?: colors.surface
-    val resolvedBorder = borderColor ?: colors.outline
-    val cardModifier = if (onClick != null) modifier.clickable { onClick() } else modifier
-    Card(
-        modifier = cardModifier,
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = resolvedContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isOledDark) 0.dp else 2.dp),
-        border = BorderStroke(1.dp, resolvedBorder)
-    ) {
-        Column(content = content)
+    // Garis tepi sangat tipis & lembut supaya kartu terlihat bersih dan profesional.
+    val resolvedBorder = borderColor ?: colors.outline.copy(alpha = if (colors.isOledDark) 0.55f else 0.35f)
+    val shadowModifier = if (colors.isOledDark) {
+        modifier
+    } else {
+        modifier.shadow(
+            elevation = 6.dp,
+            shape = shape,
+            ambientColor = GateForestDark.copy(alpha = 0.08f),
+            spotColor = GateForestDark.copy(alpha = 0.12f)
+        )
+    }
+    val cardColors = CardDefaults.cardColors(containerColor = resolvedContainer)
+    val cardElevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    val cardBorder = BorderStroke(1.dp, resolvedBorder)
+    if (onClick != null) {
+        Card(
+            onClick = onClick,
+            modifier = shadowModifier,
+            shape = shape,
+            colors = cardColors,
+            elevation = cardElevation,
+            border = cardBorder
+        ) {
+            Column(content = content)
+        }
+    } else {
+        Card(
+            modifier = shadowModifier,
+            shape = shape,
+            colors = cardColors,
+            elevation = cardElevation,
+            border = cardBorder
+        ) {
+            Column(content = content)
+        }
     }
 }
 
