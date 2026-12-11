@@ -166,7 +166,7 @@ val GateShapes = Shapes(
 
 @Composable
 fun GateTheme(
-    isOledDark: Boolean = true,
+    isOledDark: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val palette = if (isOledDark) GateOledDarkPalette else GateLightPalette

@@ -14,9 +14,9 @@ val GateEmeraldBorder = Color(0xFFBFEAD4)
 
 val GateCharcoal = Color(0xFF101714)
 val GateWhite = Color(0xFFFFFFFF)
-val GateBackground = Color(0xFFF4F7F5)
+val GateBackground = Color(0xFFF6F8F7)
 val GateSurfaceVariant = Color(0xFFEDF2EF)
-val GateOutline = Color(0xFFB9CCC2)
+val GateOutline = Color(0xFFC9D8D0)
 val GateOutlineSoft = Color(0xFFD0DED6)
 
 val GateTextPrimary = Color(0xFF14201B)
